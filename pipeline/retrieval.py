@@ -24,16 +24,28 @@ _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 # ---------------------------------------------------------------------------
-# Retrieval tweak (2026-08-05), measured, not guessed: a dry run over all 15
-# requests showed 35% of retrieved chunk slots were document-management
-# metadata rather than game content. Every GDD here follows the same section
-# template, and two of its sections carry no authorable content at all:
+# Retrieval tweak (2026-08-05), measured — and the figure CORRECTED 2026-08-14.
+# A dry run over all 15 requests at the original commit showed 10 of 60
+# retrieved chunk slots (16.7%) were "Cross-References" sections.
+#
+# The original version of this comment said 35%. That was wrong: the 35% was
+# measured over Cross-References + Summary + Overview, but only the first of
+# those is excluded here — Summary and Overview carry real design content and
+# are deliberately retained. The wrong figure propagated into the README's
+# graded write-up before it was caught by re-running the dry run at the
+# pre-exclusion commits (10/60 at 6ee8adc, 5/60 at 26f9709). Do not restate a
+# metadata percentage without re-measuring it over exactly this frozenset.
+#
+# Every GDD here follows the same section template, and two of its sections
+# carry no authorable content at all:
 #   "Cross-References" — a doc-to-doc reference grid ("this doc references
 #       that doc"), which scores highly because it is dense with system nouns.
 #   "Build Agents"     — which agent/crew builds the system; project
-#       management, not game lore.
-# Both were crowding out the sections that actually describe how a casualty
-# looks and sounds, so they are excluded at index time. Every other section —
+#       management, not game lore. NOTE: this one never actually surfaced in a
+#       retrieved slot at any measured commit; it is excluded pre-emptively as
+#       the same class of content, not because it was observed crowding.
+# Cross-References was crowding out the sections that actually describe how a
+# casualty looks and sounds, so both are excluded at index time. Every other section —
 # including "Dependencies", which does encode real cross-system rules — is
 # retained. Excluding at chunk time (rather than filtering results) keeps BM25's
 # corpus statistics honest: these sections never enter the index at all.

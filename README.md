@@ -310,22 +310,27 @@ pneumothorax item in `output/ambient_decline.json` carries
 `"is_intelligible_speech": false` — and its vocalization contains words:
 *"Gasping breaths punctuated by fragmentary confused speech: "Can't... where...
 I can't..." — words clipped short by air hunger, each phrase breaking into a
-grunt or whimper mid-attempt"*. That boolean is what the runtime routes on —
-false sends a line to the breathing/SFX layer instead of to lip-sync — so those
-three fragments are silently dropped, and the trainee hears gasping but never
+grunt or whimper mid-attempt"*. That boolean is the field I intend the runtime
+to route on — false sending a line to the breathing/SFX layer instead of to
+lip-sync. Nothing is wired yet, so this is a design contract rather than
+observed behaviour; but on that contract those three fragments are silently
+dropped, and the trainee hears gasping but never
 hears the casualty *try* to speak, which is precisely the mid-decline signal
 this item exists to deliver. The line reads well and is wired wrong.
 
 Nothing in the pipeline catches it, and I checked all three places it could
 have been caught. R2 forbids quoted words only when `consciousness =
 unconscious`; this casualty is `altered`. R3 forbids them only when
-`respiratory_status = obstructed`; this one is `distress`. R1 demands
-fragmentation, and the line *is* fragmented, so it passes. The schema states the
+`respiratory_status = obstructed`; this one is `distress`. R1 governs whether
+speech is fragmented, not whether it should exist at all — the line *is*
+fragmented, so R1 has nothing to say about the flag. The schema states the
 intended contract in the field's own description — false when the casualty
 produces *"only a described non-verbal vocalization (moan/gurgle/gasp/stridor)
 rather than words"* — but states it as documentation, with no validator behind
-it. The result is that the critic revised this exact item twice (R1 and R8, in
-the log) and still shipped it self-inconsistent.
+it. The result is the sharpest thing in the log: the critic *did* revise this
+exact item, citing two separate rules (R1 and R8), and shipped it
+self-inconsistent anyway. Not a miss for lack of attention — a miss because no
+rule in the set is looking at the flag and the text together.
 
 The fix is a cross-field invariant rather than another rule for the critic to
 police: if `is_intelligible_speech` is false, the vocalization must contain no
@@ -375,10 +380,11 @@ readout, not a performer. The set spans that range unevenly:
   per hard-override rule"*. Same discipline on the airway-obstruction bark:
   `is_intelligible_speech: false` and
   `"[harsh inspiratory stridor with panicked catch on each breath]"`. Stridor is
-  the clinical finding — an obstructed airway physically cannot form words — so
-  the rule produces a non-speech vocalization instead of a plea. Both are
-  game-usable as authored: the runtime needs exactly that boolean to decide
-  whether a line routes to lip-sync or to the breathing/SFX layer — which is
+  the clinical finding — an obstructed airway physically cannot form words — and
+  the generator produced the non-speech vocalization unaided; the critic passed
+  it clean and never had to cite R3. Both are game-usable as authored under the
+  routing contract described above, where that boolean decides
+  whether a line goes to lip-sync or to the breathing/SFX layer — which is
   also why the one item where the flag and the text disagree (above) is the
   worst defect in the set.
 - **Off-register.** The hemorrhage bark, as above.
@@ -414,14 +420,18 @@ Three, all with observable before/after in the repo:
    byte-identical top-4. After the change, no two requests within a content type
    retrieve an identical chunk set.
 3. **Retrieval tweak — excluded document-management sections from the index**
-   (commit `eea9e75`). A dry run showed 21 of 60 retrieved grounding slots (35%)
-   were `Cross-References` and `Build Agents` sections — a doc-to-doc reference
-   grid and a list of which agent builds which system. Both score highly on
-   BM25 precisely because they are dense with system nouns, and both are
-   worthless as casualty-voice grounding, so they were crowding out the sections
-   that describe how a casualty actually looks and sounds. They are now skipped
+   (commit `eea9e75`). A dry run at the original commit showed 10 of 60
+   retrieved grounding slots (16.7%) were `Cross-References` sections — a
+   doc-to-doc reference grid. It scores highly on BM25 precisely because it is
+   dense with system nouns, and it is worthless as casualty-voice grounding, so
+   it was crowding out the sections that describe how a casualty actually looks
+   and sounds. `Build Agents` (a list of which agent builds which system) was
+   excluded in the same commit as the same class of document-management
+   content, but honesty requires the distinction: it never actually surfaced in
+   a retrieved slot at any commit I measured, so it was excluded pre-emptively,
+   not because it was measured crowding anything out. They are now skipped
    at chunk time rather than filtered from results, so BM25's corpus statistics
-   stay honest. Metadata in retrieved slots went from 35% to 0%, and it is
+   stay honest. Metadata in retrieved slots went from 16.7% to 0%, and it is
    directly visible in `retrieval_trace.md`: the Pillar-5 item quoted above
    retrieves *Pillar 5*, *Unique Hook*, *Core Rules*, and *Open Questions* —
    four content sections, no metadata.
