@@ -4,7 +4,7 @@ flowchart TD
 
     subgraph RET["Retrieval — BM25, offline (retrieval.py)"]
         CHUNK["chunk_markdown<br/>(split on headings,<br/>keep source_doc + heading)"]
-        INDEX["BM25Okapi index<br/>(196 section chunks)"]
+        INDEX["BM25Okapi index<br/>(181 section chunks)"]
         QUERY["build_query<br/>(content-type terms +<br/>injury/state keys)"]
         TOPK["retrieve top-k chunks<br/>(with provenance + score)"]
         CHUNK --> INDEX
