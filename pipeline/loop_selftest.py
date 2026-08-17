@@ -147,7 +147,11 @@ class Checks:
         self.eq(f"{label} (contains {needle!r})", needle in haystack, True)
 
     def excludes(self, label: str, haystack: str, needle: str) -> None:
-        self.eq(f"{label} (does NOT contain {needle!r})", needle in haystack, False)
+        # Asserted as "absent is True" rather than "present is False" on
+        # purpose: this suite is read by a human skimming console output, and
+        # a passing line that ends in the word False reads as a failure at a
+        # glance. Same assertion, legible either way you scan it.
+        self.eq(f"{label} (absent: {needle!r})", needle not in haystack, True)
 
 
 # ---------------------------------------------------------------------------
@@ -327,9 +331,16 @@ def case_oscillation_escalation() -> Checks:
     print(f"\n[{c.case}]")
     # Same count twice in a row: the refiner is trading the same objection back
     # and forth. The loop must stop at round 2 instead of spending the rest of
-    # the budget. Four verdicts are scripted but only two may be consumed —
-    # ScriptedResponder raises if the loop asks for a third, so "broke early"
-    # is enforced two ways.
+    # the budget.
+    #
+    # Four verdicts are scripted and only two may be consumed. The responder
+    # does NOT raise on the third — MAX_EVALUATIONS is 4, so asking for all
+    # four is within its budget. The trap is subtler and deliberate: verdict
+    # four PASSES. So if the oscillation breaker ever stops firing, the loop
+    # does not error out, it quietly runs to that pass and reports
+    # `converged` with a shipped item — and the nine assertions below fail
+    # loudly on outcome, breaker, round count, and final-is-None. The early
+    # stop is DETECTED here, never assumed.
     verdicts = [
         _verdict(False, ["R7 tone", "R5 trace"], _UNCONSCIOUS_BAD),
         _verdict(False, ["R7 tone", "R5 trace"], _UNCONSCIOUS_FIXED),

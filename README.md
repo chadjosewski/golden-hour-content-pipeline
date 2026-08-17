@@ -36,7 +36,7 @@ to pain and hears *"please, don't leave me."* The trainee is being taught that
 unconscious patients talk, and the voice — which this game sells as a live
 clinical readout — has just lied about the vital sign it exists to report.
 
-> *(136 words.)*
+> *(Under the 150-word limit.)*
 
 ## What the Evaluator enforces
 
@@ -48,6 +48,8 @@ The sharpest — the one declared above — is **R2, UNCONSCIOUS = NO WORDS**:
 > intelligible speech at all — only a described non-verbal vocalization (moan)
 > or silence. `is_intelligible_speech` MUST be false and `vocalization` MUST NOT
 > contain quoted words.
+> (`casualty-facial-animation` Unconscious hard-override: vocalization cue
+> suppressed.)
 
 It is identifiable in the GDD, verbatim, in
 `knowledge_base/casualty-facial-animation.md` > *Core Rules*:
@@ -71,10 +73,13 @@ AND hearing AND mobility, never legs alone), physiology traceability, POC
 scope, non-heroic tone, and decline-stage consistency — each with its GDD
 citation in the rule text.
 
-Three of the fifteen requests in `pipeline/requests.py` are deliberately built
-to sit on one of these rules (an unconscious casualty asked for a pain bark, a
-respiratory-distress casualty, a conscious-but-deaf casualty told to walk), so
-the Evaluator has a real break to catch rather than a hypothetical one.
+Roughly half the fifteen requests in `pipeline/requests.py` are deliberately
+built to sit on one of these hard rules — an unconscious casualty asked for a
+pain bark (R2), a tension-pneumothorax casualty in respiratory distress (R1),
+an obstructed-airway casualty (R3), an unconscious casualty told to wave and a
+conscious-but-deaf casualty told to walk (R4), and both late-stage unconscious
+ambient items — so the Evaluator has real breaks to catch rather than
+hypothetical ones.
 
 ## The GER loop and the Circuit Breaker
 
@@ -169,10 +174,13 @@ One live run writes to `output/`:
 | `retrieval_trace.md` | Per item: the exact query, the top retrieved chunk(s) with source doc + heading, and the resulting output — side by side. Escalated items appear marked and **without** an output block. |
 | `critic_log.md` | Per item: the generator's draft, then **every** Evaluator round — what was judged, the violations, the correction the next round re-checked — plus an Escalations section |
 
-The five A#4 files currently committed under `output/` are the artifacts of the
-A#4 live run (commit `0d72036`), generated before the loop existed. They are
-left in place as that assignment's evidence; `escalated.json` and the new
-per-round `critic_log.md` format appear after the next live run.
+The five A#4 files under `output/` were produced by the A#4 live run at commit
+`0d72036`, before the loop existed, and they remain there in that commit as
+that assignment's evidence. **The A#6 live run overwrites them in place** —
+`run_live` writes to the same paths — so after the next run, `output/` holds
+A#6 artifacts (including `escalated.json` and the per-round `critic_log.md`
+format) and A#4's are recoverable from `0d72036`. Any quotation of A#4 output
+in the appendix below is a quotation of that commit, not of the working tree.
 
 Each generated item is **pydantic-validated structured JSON**: the line text
 (or a described non-verbal vocalization), the trigger/gating condition, the
@@ -302,7 +310,7 @@ any failure:
 | **A** clean first pass | Passes round 1; the Refiner never runs; 1 Evaluator call. |
 | **B** converges | Fails once, the correction is **re-evaluated**, then passes. Exactly 1 refine round; the shipped text is the corrected text, and round 2's candidate is asserted equal to round 1's correction. |
 | **C** attempt cap | Never converges with violations falling 4 → 3 → 2 → 1, so the **cap** (not oscillation) stops it at 4 Evaluator passes. `final` is `None`; nothing ships. |
-| **D** oscillation | Violation count stays flat (2, 2) and the breaker fires at round 2 — provably early, since more verdicts are scripted than the loop is allowed to consume. |
+| **D** oscillation | Violation count stays flat (2, 2) and the breaker fires at round 2 — provably *early*: four verdicts are scripted but only two may be consumed, and the fourth is a **passing** one. Disable the breaker and the loop runs on to that pass and reports `converged`, so case D fails nine checks. The early stop is what the assertions detect, not something they assume. |
 | **E** full `run_live` | The real orchestrator end to end against the real knowledge base, writing real artifacts to a temp directory. Asserts the quarantined text is **absent** from all three content files and from the retrieval trace, **present** in `escalated.json` with all four rounds, that 14 of 15 items ship, that the converged item shipped its refined text and not its draft, and that the console summary shouts the breaker. |
 
 Case E redirects the output directory to a temporary folder on purpose: the
@@ -353,7 +361,7 @@ support.
 | **Working Pipeline** | `run_ger_loop` in `pipeline/generation.py`: Generator drafts, Evaluator judges, Refiner's correction is fed back and **re-evaluated**, and two Circuit-Breaker conditions escalate what the loop cannot self-correct. `pipeline/loop_selftest.py` proves all four states offline (clean / converged / attempt-cap / oscillation) plus a full `run_live` end to end |
 | **Evaluator Quality** | The 8-rule list in `pipeline/prompts.py`, each rule citing its GDD section. The declared rule, **R2 UNCONSCIOUS = NO WORDS**, is quoted from `knowledge_base/casualty-facial-animation.md` > *Core Rules* (the hard-override rule) in [What the Evaluator enforces](#what-the-evaluator-enforces). Three of the fifteen requests are built to sit on a rule so the Evaluator has a real break to catch |
 | **Game Connection** | The game is named throughout (**Golden Hour**, UE 5.8 VR triage trainer); the content type is casualty voice, keyed to the runtime's own injury/consciousness/hearing/mobility fields with a `physiology_trace` per line; [What the Evaluator caught](#what-the-evaluator-caught) reports the live-run finding |
-| **ReadMe** | [Pre-Build Declaration](#pre-build-declaration) (all three answers, 136 words), [What this pipeline produces](#what-this-pipeline-produces), [What the Evaluator enforces](#what-the-evaluator-enforces), [The GER loop and the Circuit Breaker](#the-ger-loop-and-the-circuit-breaker), and [What the Evaluator caught](#what-the-evaluator-caught) |
+| **ReadMe** | [Pre-Build Declaration](#pre-build-declaration) (all three answers, under the 150-word limit), [What this pipeline produces](#what-this-pipeline-produces), [What the Evaluator enforces](#what-the-evaluator-enforces), [The GER loop and the Circuit Breaker](#the-ger-loop-and-the-circuit-breaker), and [What the Evaluator caught](#what-the-evaluator-caught) |
 
 ---
 
