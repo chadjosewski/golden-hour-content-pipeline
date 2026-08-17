@@ -127,7 +127,7 @@ got up to four and was refused.
 **The live run: 15 requests, one GER loop each.** From `output/critic_log.md`:
 
 > **15 item(s):** 9 clean on the first evaluation, 4 converged after refinement,
-> **2 ESCALATED**
+> **2 ESCALATED** (withheld from the content files — see the Escalations section).
 
 **13 items shipped** — 5 in `pain_barks.json`, 3 in `command_responses.json`, 5
 in `ambient_decline.json`. The two escalated items were withheld from the
@@ -167,7 +167,7 @@ vital sign. This item's own trigger says SpO2 *"has fallen below 85% and
 continues to decline"*; at that point a casualty gets a few words per breath, so
 a draft carrying two complete clauses and an intact question silently tells the
 trainee there is more respiratory reserve here than there is. The shipped line
-is four fragments and no complete thought — what that physiology actually sounds
+is five fragments and no complete thought — what that physiology actually sounds
 like — and the confusion the item exists to convey survives in the stranded
 "where—?".
 
