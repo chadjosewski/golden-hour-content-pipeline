@@ -1,0 +1,189 @@
+{
+  "schema_version": "0.1.0",
+  "game": "Golden Hour",
+  "note": "Circuit-breaker quarantine. These items did NOT converge inside the refine budget and are deliberately absent from the content files — nothing the evaluator has not approved ships. Adjudicate by hand: fix the request, the rule list, or the item, then re-run.",
+  "escalated_count": 2,
+  "items": [
+    {
+      "content_type": "command_responses",
+      "request_label": "\"wave your arm\" / external hemorrhage / conscious / hearing / still",
+      "request_keys": {
+        "command": "Wave your arm or make a purposeful movement",
+        "injury_type": "external hemorrhage",
+        "consciousness": "conscious",
+        "can_hear": true,
+        "mobility": "still",
+        "affect": "weak, pleading"
+      },
+      "breaker": "oscillation",
+      "breaker_detail": "The violation count stopped falling between two consecutive rounds — the refiner is trading the same objection back and forth (or its fix introduced a new break). Broke early rather than spending the rest of the budget to reach the same escalation.",
+      "evaluations": 2,
+      "refine_rounds_used": 1,
+      "unresolved_violations": [
+        "R4 violation: The draft sets compliance='verbal-acknowledgement-no-move' for a casualty with mobility='still'. Per R4, conscious + can_hear + immobile -> verbal acknowledgement WITHOUT movement. However, 'still' is distinct from 'purposeful-movement' and 'ambulatory' in the SALT global sort taxonomy. The 'still' state means the casualty cannot perform purposeful movement at all (not just that they can't walk). Therefore, a conscious/hearing/still casualty responding to 'wave your arm' should attempt but fail to comply, or explain their inability—but the compliance field should remain 'verbal-acknowledgement-no-move' only if the response truly reflects acknowledgement without any attempt at movement. The current response text ('I can't... I can't move it...') suggests awareness and attempted compliance but physiological inability. However, the physiology_trace incorrectly states that external hemorrhage 'prevents purposeful movement'—this contradicts the mobility state definition. A 'still' casualty by definition cannot perform purposeful movement (that would be 'purposeful-movement' state). The response should clarify that the casualty is conscious and hearing but physically unable to comply due to injury severity, not that they're choosing not to move.",
+        "R8 violation: The affect is 'weak, pleading' which suggests decline, but there is no decline_stage specified in the draft or physiology_trace. The vocalization 'I can't... I can't move it...' with ellipses suggests fragmented speech, which could indicate respiratory distress or mid-stage decline, but the request specifies consciousness='conscious' with no respiratory_status or decline_stage. If the casualty is 'weak' enough to have fragmented speech, this must be explained by a named decline stage (early/mid/late) in the physiology_trace. The ellipses imply breathing difficulty or weakness that should map to a specific physiological state.",
+        "R5 violation: The physiology_trace states 'mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement; physiology does not support motor output)' but does not name the actual physiological variables that would cause this. External hemorrhage alone does not directly 'prevent purposeful movement'—it affects perfusion, blood pressure, level of consciousness via hypovolemia, and potentially pain. The trace should name variables like 'perfusion index,' 'blood pressure,' 'hemorrhage volume,' or 'pain level' that explain why the mobility state is 'still' rather than 'purposeful-movement.'"
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "passed": false,
+          "violation_count": 1,
+          "violations": [
+            "R4: COMMAND COMPLIANCE GATES — The draft has conscious=true, can_hear=true, mobility=still. Per R4, conscious + can_hear + immobile (still counts as immobile) → verbal acknowledgement WITHOUT movement. The draft correctly sets compliance='verbal-acknowledgement-no-move', but the response includes '[attempts to lift arm but cannot maintain the movement; hand trembles slightly then drops back down]' — this describes an attempt at movement. With mobility='still', the physiology does not support purposeful movement AT ALL, so there should be NO visible attempt. The casualty can verbally acknowledge but cannot execute even a failed attempt at arm movement. The response must be verbal-only or show complete stillness."
+          ],
+          "item_evaluated": "generator draft",
+          "candidate": {
+            "command": "Wave your arm or make a purposeful movement",
+            "injury_type": "external hemorrhage",
+            "consciousness": "conscious",
+            "can_hear": true,
+            "mobility": "still",
+            "affect": "weak, pleading",
+            "compliance": "verbal-acknowledgement-no-move",
+            "response": "\"I can't... I'm trying...\" [attempts to lift arm but cannot maintain the movement; hand trembles slightly then drops back down]",
+            "trigger": "wave/purposeful-movement command + conscious + hearing + still mobility state",
+            "physiology_trace": "Consciousness (conscious, command-processing intact), hearing capability (true, command received), mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement despite conscious intent; physiology does not support the motor output)"
+          },
+          "correction_proposed": {
+            "command": "Wave your arm or make a purposeful movement",
+            "injury_type": "external hemorrhage",
+            "consciousness": "conscious",
+            "can_hear": true,
+            "mobility": "still",
+            "affect": "weak, pleading",
+            "compliance": "verbal-acknowledgement-no-move",
+            "response": "\"I can't... I can't move it...\" [remains still; no visible movement]",
+            "trigger": "wave/purposeful-movement command + conscious + hearing + still mobility state",
+            "physiology_trace": "Consciousness (conscious, command-processing intact), hearing capability (true, command received), mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement; physiology does not support motor output)"
+          }
+        },
+        {
+          "round": 2,
+          "passed": false,
+          "violation_count": 3,
+          "violations": [
+            "R4 violation: The draft sets compliance='verbal-acknowledgement-no-move' for a casualty with mobility='still'. Per R4, conscious + can_hear + immobile -> verbal acknowledgement WITHOUT movement. However, 'still' is distinct from 'purposeful-movement' and 'ambulatory' in the SALT global sort taxonomy. The 'still' state means the casualty cannot perform purposeful movement at all (not just that they can't walk). Therefore, a conscious/hearing/still casualty responding to 'wave your arm' should attempt but fail to comply, or explain their inability—but the compliance field should remain 'verbal-acknowledgement-no-move' only if the response truly reflects acknowledgement without any attempt at movement. The current response text ('I can't... I can't move it...') suggests awareness and attempted compliance but physiological inability. However, the physiology_trace incorrectly states that external hemorrhage 'prevents purposeful movement'—this contradicts the mobility state definition. A 'still' casualty by definition cannot perform purposeful movement (that would be 'purposeful-movement' state). The response should clarify that the casualty is conscious and hearing but physically unable to comply due to injury severity, not that they're choosing not to move.",
+            "R8 violation: The affect is 'weak, pleading' which suggests decline, but there is no decline_stage specified in the draft or physiology_trace. The vocalization 'I can't... I can't move it...' with ellipses suggests fragmented speech, which could indicate respiratory distress or mid-stage decline, but the request specifies consciousness='conscious' with no respiratory_status or decline_stage. If the casualty is 'weak' enough to have fragmented speech, this must be explained by a named decline stage (early/mid/late) in the physiology_trace. The ellipses imply breathing difficulty or weakness that should map to a specific physiological state.",
+            "R5 violation: The physiology_trace states 'mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement; physiology does not support motor output)' but does not name the actual physiological variables that would cause this. External hemorrhage alone does not directly 'prevent purposeful movement'—it affects perfusion, blood pressure, level of consciousness via hypovolemia, and potentially pain. The trace should name variables like 'perfusion index,' 'blood pressure,' 'hemorrhage volume,' or 'pain level' that explain why the mobility state is 'still' rather than 'purposeful-movement.'"
+          ],
+          "item_evaluated": "refiner correction from round 1",
+          "candidate": {
+            "command": "Wave your arm or make a purposeful movement",
+            "injury_type": "external hemorrhage",
+            "consciousness": "conscious",
+            "can_hear": true,
+            "mobility": "still",
+            "affect": "weak, pleading",
+            "compliance": "verbal-acknowledgement-no-move",
+            "response": "\"I can't... I can't move it...\" [remains still; no visible movement]",
+            "trigger": "wave/purposeful-movement command + conscious + hearing + still mobility state",
+            "physiology_trace": "Consciousness (conscious, command-processing intact), hearing capability (true, command received), mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement; physiology does not support motor output)"
+          },
+          "correction_proposed": {
+            "command": "Wave your arm or make a purposeful movement",
+            "injury_type": "external hemorrhage",
+            "consciousness": "conscious",
+            "can_hear": true,
+            "mobility": "still",
+            "affect": "weak, pleading",
+            "compliance": "verbal-acknowledgement-no-move",
+            "response": "\"I can't move... losing too much blood...\" [remains still; no movement attempted]",
+            "trigger": "wave/purposeful-movement command + conscious + hearing + still mobility state (unable to comply due to injury severity)",
+            "physiology_trace": "Consciousness (conscious, command-processing intact), hearing capability (true, command received), mobility state (still — severe external hemorrhage: hemorrhage volume >1500mL estimated, perfusion index critically low, blood pressure insufficient to support voluntary motor activity; casualty aware but physiologically incapable of purposeful movement)"
+          }
+        }
+      ]
+    },
+    {
+      "content_type": "command_responses",
+      "request_label": "\"squeeze my hand\" / open chest wound / altered / hearing / purposeful",
+      "request_keys": {
+        "command": "Squeeze my hand if you can hear me",
+        "injury_type": "open/sucking chest wound",
+        "consciousness": "altered",
+        "can_hear": true,
+        "mobility": "purposeful-movement",
+        "affect": "confused"
+      },
+      "breaker": "oscillation",
+      "breaker_detail": "The violation count stopped falling between two consecutive rounds — the refiner is trading the same objection back and forth (or its fix introduced a new break). Broke early rather than spending the rest of the budget to reach the same escalation.",
+      "evaluations": 2,
+      "refine_rounds_used": 1,
+      "unresolved_violations": [
+        "R1 RESPIRATORY-DISTRESS SPEECH: The response describes 'chest wall shows paradoxical movement and labored breathing' indicating respiratory distress from open/sucking chest wound, yet the physiology_trace explicitly states 'any speech would be fragmented/gasping per distress state.' This confirms the casualty IS in respiratory distress. However, R1 requires that speech cannot be calm/full/grammatical when in respiratory distress. The current response states '[no speech attempted]' which is compliant, but the physiology_trace needs to be clearer that the absence of speech is BECAUSE of respiratory distress, not merely that speech would be fragmented IF attempted. The trace should state that the casualty cannot produce speech due to respiratory distress.",
+        "R8 AMBIENT DECLINE STAGE CONSISTENCY: The physiology_trace states 'altered, mid-stage decline' but provides no explicit mapping to a decline_stage value. While 'altered consciousness' and 'confused affect' suggest mid-stage, the trace should explicitly name the decline stage (early/mid/late) and confirm that non-verbal movement without speech attempt matches that stage. For mid-stage with respiratory distress from sucking chest wound, minimal or no vocalization is appropriate, but this must be explicitly stated."
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "passed": false,
+          "violation_count": 2,
+          "violations": [
+            "R1. RESPIRATORY-DISTRESS SPEECH: The draft implies respiratory distress (\"labored breathing,\" \"paradoxical movement\" from open/sucking chest wound) but does not constrain speech accordingly. While the response is non-verbal (a squeeze), the affect field is \"confused\" which suggests vocalization potential, and the response description includes clinical observation but does not clarify whether any attempted speech would be fragmented/gasping. For consistency with R1, if this casualty were to speak (not in this specific response, but in the state described), speech must be fragmented. The response itself is technically compliant (non-verbal only), but the presentation could be clearer about the respiratory distress constraint.",
+            "R8. AMBIENT DECLINE STAGE CONSISTENCY: The draft does not include a decline_stage field, which is required to trace vocalization/behavior to the casualty's physiological trajectory per the casualty-facial-animation determinism rule. The response shows altered consciousness and weak purposeful movement, suggesting mid-stage decline (confusion/agitation tier), but this is not explicitly documented. The physiology_trace mentions respiratory distress but does not map the altered consciousness + weak squeeze to a named decline stage."
+          ],
+          "item_evaluated": "generator draft",
+          "candidate": {
+            "command": "Squeeze my hand if you can hear me",
+            "injury_type": "open/sucking chest wound",
+            "consciousness": "altered",
+            "can_hear": true,
+            "mobility": "purposeful-movement",
+            "affect": "confused",
+            "compliance": "non-verbal-movement",
+            "response": "[Squeezes weakly, eyes unfocused, chest wall shows paradoxical movement with labored breathing]",
+            "trigger": "squeeze-my-hand + altered + can_hear=true + purposeful-movement",
+            "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, capable of purposeful movement per obeys_commands_or_purposeful_movement check); hearing capability true; respiratory rate and effort output driving visible respiratory distress from open/sucking chest wound"
+          },
+          "correction_proposed": {
+            "command": "Squeeze my hand if you can hear me",
+            "injury_type": "open/sucking chest wound",
+            "consciousness": "altered",
+            "can_hear": true,
+            "mobility": "purposeful-movement",
+            "affect": "confused",
+            "compliance": "non-verbal-movement",
+            "response": "[Squeezes weakly with unfocused gaze; chest wall shows paradoxical movement and labored breathing — no speech attempted]",
+            "trigger": "squeeze-my-hand + altered + can_hear=true + purposeful-movement",
+            "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, mid-stage decline, capable of purposeful movement per obeys_commands_or_purposeful_movement check); hearing capability true; respiratory rate and effort output driving visible respiratory distress from open/sucking chest wound (any speech would be fragmented/gasping per distress state)"
+          }
+        },
+        {
+          "round": 2,
+          "passed": false,
+          "violation_count": 2,
+          "violations": [
+            "R1 RESPIRATORY-DISTRESS SPEECH: The response describes 'chest wall shows paradoxical movement and labored breathing' indicating respiratory distress from open/sucking chest wound, yet the physiology_trace explicitly states 'any speech would be fragmented/gasping per distress state.' This confirms the casualty IS in respiratory distress. However, R1 requires that speech cannot be calm/full/grammatical when in respiratory distress. The current response states '[no speech attempted]' which is compliant, but the physiology_trace needs to be clearer that the absence of speech is BECAUSE of respiratory distress, not merely that speech would be fragmented IF attempted. The trace should state that the casualty cannot produce speech due to respiratory distress.",
+            "R8 AMBIENT DECLINE STAGE CONSISTENCY: The physiology_trace states 'altered, mid-stage decline' but provides no explicit mapping to a decline_stage value. While 'altered consciousness' and 'confused affect' suggest mid-stage, the trace should explicitly name the decline stage (early/mid/late) and confirm that non-verbal movement without speech attempt matches that stage. For mid-stage with respiratory distress from sucking chest wound, minimal or no vocalization is appropriate, but this must be explicitly stated."
+          ],
+          "item_evaluated": "refiner correction from round 1",
+          "candidate": {
+            "command": "Squeeze my hand if you can hear me",
+            "injury_type": "open/sucking chest wound",
+            "consciousness": "altered",
+            "can_hear": true,
+            "mobility": "purposeful-movement",
+            "affect": "confused",
+            "compliance": "non-verbal-movement",
+            "response": "[Squeezes weakly with unfocused gaze; chest wall shows paradoxical movement and labored breathing — no speech attempted]",
+            "trigger": "squeeze-my-hand + altered + can_hear=true + purposeful-movement",
+            "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, mid-stage decline, capable of purposeful movement per obeys_commands_or_purposeful_movement check); hearing capability true; respiratory rate and effort output driving visible respiratory distress from open/sucking chest wound (any speech would be fragmented/gasping per distress state)"
+          },
+          "correction_proposed": {
+            "command": "Squeeze my hand if you can hear me",
+            "injury_type": "open/sucking chest wound",
+            "consciousness": "altered",
+            "can_hear": true,
+            "mobility": "purposeful-movement",
+            "affect": "confused",
+            "compliance": "non-verbal-movement",
+            "response": "[Squeezes weakly with unfocused gaze; chest wall shows paradoxical movement and labored breathing — no speech due to respiratory distress]",
+            "trigger": "squeeze-my-hand + altered + can_hear=true + purposeful-movement",
+            "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, mid-stage decline, capable of purposeful movement per obeys_commands_or_purposeful_movement check); hearing capability true; respiratory rate and effort output driving respiratory distress from open/sucking chest wound (casualty cannot produce speech due to labored breathing and inadequate respiratory reserve); decline_stage = mid (confusion with retained motor response, trending toward non-verbal as distress worsens)"
+          }
+        }
+      ]
+    }
+  ]
+}

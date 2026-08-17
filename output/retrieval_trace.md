@@ -2,9 +2,13 @@
 
 For each content type and request: the exact retrieval query, the top retrieved GDD chunk(s) with source doc + section, and the final generated output — side by side. This is the RAG audit trail.
 
+Escalated items appear here too, marked and WITHOUT an output block. Their retrieval is still part of the audit trail, but pasting an unapproved candidate under a heading that everywhere else means "this shipped" is exactly how quarantined text gets mistaken for content. The candidates live in `escalated.json` instead.
+
 ## Pain / plea barks (`pain_barks`)
 
 ### external hemorrhage / severe / conscious / fearful
+
+**Loop outcome:** converged after 1 refine round
 
 **Query:** `casualty vocalization pain external hemorrhage severe conscious normal fearful external hemorrhage severe conscious normal fearful`
 
@@ -19,7 +23,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `treatment-interventions.md` > *Acceptance Criteria* (bm25=7.58)
    > - [ ] GIVEN a casualty has an active uncontrolled hemorrhage, WHEN the trainee successfully applies a tourniquet, THEN the casualty's physiology reflects hemorrhage cessation and `hemorrhage_controlled` becomes true for the SALT decision tree - [ ] GIVEN a tension pneumothorax casualty, WHEN the trainee successfully performs needle decompression, THEN respiratory distress physiology improves within a defined time window — [To be designed] - [ ] GIVEN the trainee is in the warm zone, WHEN they attempt an intervention outside warm-zone scope, THEN the action is logged as a scored doctrine violation - [ ] Performance: System update completes within [X]ms — [To be designed] - [ ] No hardcoded values in implementation — pass windows and success conditions are data-driven per the Tuning Knobs table
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 2 evaluation(s)):**
 
 ```json
 {
@@ -29,13 +33,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "normal",
   "affect": "fearful",
   "is_intelligible_speech": true,
-  "vocalization": "Oh God—there's so much blood—please, I need help!",
-  "trigger": "Hemorrhage rate crosses severe threshold while casualty remains conscious with normal respiratory function; fear appraisal active",
+  "vocalization": "I'm bleeding—please, I'm bleeding so much!",
+  "trigger": "Pain spike from severe uncontrolled hemorrhage crosses threshold while casualty remains conscious",
   "physiology_trace": "hemorrhage rate"
 }
 ```
 
 ### tension pneumothorax / critical / conscious / respiratory distress
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `casualty vocalization pain tension pneumothorax critical conscious distress panicked needle decompression SpO2 gasping tension pneumothorax critical conscious distress panicked needle decompression SpO2 gasping`
 
@@ -50,7 +56,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `treatment-interventions.md` > *Core Rules* (bm25=21.49)
    > - Verb set (see Summary/Overview above) is exhaustive for the POC's warm-zone scope; no additional interventions are modeled. - Each intervention verb has a defined MARCH-order relevance: tourniquet application and wound packing (hemostatic or plain gauze) + pressure dressing are **M — Massive hemorrhage** tier; chest seal and needle decompression are **R — Respiration** tier (they treat the two respiratory life threats — open/sucking chest wound and tension pneumothorax — not hemorrhage); NPA/OPA airway adjuncts are **A — Airway** tier; recovery position is **A — Airway** tier for unconscious casualties. These four MARCH tiers are kept distinct — M and R are never blurred under one combined label. - [To be designed] — exact interaction mechanic per verb, success/failure conditions, and how partial/incorrect application (e.g., a tourniquet applied too loosely) is represented, if at all,  ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -60,13 +66,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "distress",
   "affect": "panicked",
   "is_intelligible_speech": true,
-  "vocalization": "I can't—I can't breathe!",
-  "trigger": "Repeating bark during critical tension pneumothorax with respiratory distress, before needle decompression intervention",
-  "physiology_trace": "Respiration rate, SpO2, intrathoracic pressure (tension pneumothorax pathology modeled by Pulse)"
+  "vocalization": "I can't— can't breathe— help me—!",
+  "trigger": "Repeating pain/plea bark during active tension pneumothorax with critical severity and respiratory distress, before needle decompression intervention",
+  "physiology_trace": "Respiration rate, SpO2, and cardiac output (tension pneumothorax compresses venous return and impairs gas exchange)"
 }
 ```
 
 ### airway obstruction / severe / conscious / obstructed
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `casualty vocalization pain airway obstruction severe conscious obstructed distressed stridor gurgle airway airway obstruction severe conscious obstructed distressed stridor gurgle airway`
 
@@ -81,7 +89,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `pulse-physiology-integration.md` > *Overview* (bm25=14.37)
    > Every clinical claim this game makes — that a tourniquet actually stops a bleed, that an untreated tension pneumothorax actually kills, that a casualty's face actually reflects their real state — depends on this system being trustworthy. It exists to give every other system a source of ground truth that behaves like real physiology instead of scripted numbers. Key facts driving this design: - Apache 2.0 licensed; the Unreal plugin was co-developed by Kitware and Lumeto and funded by an Epic MegaGrant, exposing the engine via a **Blueprint Actor Component** — a strong fit for this project's Blueprint-only codebase. - Models the exact insults and interventions this scenario needs: hemorrhage, tension pneumothorax, airway obstruction, plus tourniquet, wound packing, needle decompression, chest seal, NPA/OPA, and supplemental oxygen. - Engine state serializes to JSON/binary and reloads insta ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -91,13 +99,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "obstructed",
   "affect": "distressed",
   "is_intelligible_speech": false,
-  "vocalization": "[harsh inspiratory stridor with panicked catch on each breath]",
-  "trigger": "Idle/ambient bark during severe airway obstruction while conscious and distressed, before any airway adjunct intervention",
-  "physiology_trace": "Airway resistance/obstruction level; respiration rate; level of consciousness"
+  "vocalization": "[high-pitched inspiratory stridor with panicked attempts to force air through]",
+  "trigger": "Repeating bark during severe airway obstruction before any airway intervention; fires when consciousness remains intact but airway patency is critically compromised",
+  "physiology_trace": "Airway resistance / SpO2 / Respiration rate"
 }
 ```
 
 ### external hemorrhage / critical / UNCONSCIOUS
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `casualty vocalization pain external hemorrhage critical unconscious normal unresponsive level of consciousness moan external hemorrhage critical unconscious normal unresponsive level of consciousness moan`
 
@@ -112,7 +122,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `casualty-facial-animation.md` > *Core Rules* (bm25=14.97)
    > - Facial Expression Layer blends Facial Pose Library poses (and any custom-authored pain/agonal/unconscious poses), weighted by the **Stage 7 output drivers** computed by this system's physiology→affect→expression pipeline (see the pipeline stages below) — pose weights plus vocalization cue, breathing intensity, gaze probability, and body-motion gain. Raw vitals never drive a pose directly (see the Overview pipeline principle). - Expression fidelity is dynamically concentrated on the casualty currently being assessed; other casualties in view run at a lower facial LOD. - The pipeline below is specified at the design/interface level; which UE construct implements each stage (Blueprint function library, Animation Blueprint state, custom component, etc.) is deferred to → ADR (Phase 3). - **Stage 1 — Physiological inputs** (read from `pulse-physiology-integration.md`, live or baked): heart r ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -122,13 +132,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "normal",
   "affect": "unresponsive",
   "is_intelligible_speech": false,
-  "vocalization": "[no vocalization — silent except for shallow breathing]",
-  "trigger": "Hard-override rule: level of consciousness below unconsciousness threshold forces Unconscious output state, suppressing vocalization entirely regardless of injury or hemorrhage severity",
-  "physiology_trace": "level of consciousness (Stage 1 physiological input, read from Pulse Physiology Integration); bypasses Stage 4–6 appraisal/coping path per hard-override rule and drives Stage 7 output directly to suppress vocalization cue"
+  "vocalization": "[silence — no vocalization]",
+  "trigger": "Level of consciousness below unconsciousness threshold; hard-override rule forces Unconscious output state",
+  "physiology_trace": "level of consciousness (Stage 1 ground-truth input); Hard-override rule (Stage 7): level of consciousness below unconsciousness threshold suppresses vocalization entirely, bypassing appraisal/coping path"
 }
 ```
 
 ### minor injury / minor / conscious / stoic (Green)
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `casualty vocalization pain minor injury minor conscious normal stoic minimal ambulatory walking wounded minor injury minor conscious normal stoic minimal ambulatory walking wounded`
 
@@ -143,7 +155,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `casualty-facial-animation.md` > *Perceptual pain combine (Stage 3)* (bm25=12.31)
    > ``` pain_total = 1 - (1 - pain_acute) * (1 - pain_lingering) ``` | Variable | Type | Range | Source | Description | |----------|------|-------|--------|-------------| | `pain_acute` | float | 0..1 | Stage 3, event-driven from injuries/interventions; fast decay | Momentary pain spike from a fresh injury or an intervention (e.g. tourniquet application); decays quickly once the triggering event passes | | `pain_lingering` | float | 0..1 | Stage 3, driven by injury severity; slow decay | Baseline pain from the casualty's standing injury severity; decays slowly, reflecting a wound that keeps hurting | | `pain_total` | float | 0..1 | Output of this formula | Combined perceived pain, fed into Stage 4 appraisal only — it reaches expression through the appraisal → coping-policy path, never wired directly to Stage 7 output | **Output range**: 0..1. **Worked example**: `pain_acute = 0.6` (fresh tou ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -153,15 +165,17 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "normal",
   "affect": "stoic",
   "is_intelligible_speech": true,
-  "vocalization": "I can walk. It's not bad.",
-  "trigger": "Trainee approaches during global sort or begins individual assessment on a Green-category casualty with stoic appraisal/coping policy",
-  "physiology_trace": "pain_total (low magnitude, 0.0–0.3 range, driven primarily by minor injury severity with minimal pain_acute spike) and consciousness/LOC (fully conscious, obeys_commands_or_purposeful_movement = true)"
+  "vocalization": "I'm fine. Help the others first.",
+  "trigger": "Ambient vocalization during Untriaged or Sorted states; may also fire when trainee approaches for assessment",
+  "physiology_trace": "pain_lingering (low baseline from minor injury severity; stoic appraisal suppresses acute pain expression per Stage 4→6 coping policy)"
 }
 ```
 
 ## Command-response lines (`command_responses`)
 
 ### "walk to me" / minor injury / conscious / hearing / ambulatory
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `voice command SALT global sort compliance If you can hear me and need help, walk to me minor injury conscious ambulatory frightened but cooperative walk to me assessed third If you can hear me and need help, walk to me minor injury conscious ambulatory frightened but cooperative walk to me assessed third`
 
@@ -176,7 +190,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `triage-system.md` > *Overview* (bm25=45.20)
    > Triage is the act of sorting many casualties by urgency when resources cannot treat everyone immediately — it is the first and most decision-dense task the trainee performs at every casualty cluster. In this game, triage happens in two passes matching real SALT doctrine: a **global sort** across the whole visible casualty group, driven by voice commands ("walk to me" / "wave your arm"), which sorts casualties into rough response tiers before any hands-on contact; and an **individual assessment** at each casualty, where the trainee checks breathing, pulse/perfusion, mental status, and hemorrhage control to arrive at one of five categories. The category is not fixed once called — SALT explicitly allows and expects re-triage, and this game treats that as core gameplay, not an edge case: a casualty's true state is always live, computed by the physiology simulation, so time pressure and treat ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -187,13 +201,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "mobility": "ambulatory",
   "affect": "frightened but cooperative",
   "compliance": "verbal-and-moves",
-  "response": "\"Okay—I'm coming!\" [begins walking quickly toward the trainee's position, favoring one side but maintaining balance]",
-  "trigger": "walk-to-me command + conscious + can_hear=true + ambulatory",
-  "physiology_trace": "Consciousness=conscious (can process command), hearing capability=true (receives audio input), mobility state=ambulatory (ground-truth physiology supports ambulation per Casualty Model)"
+  "response": "\"Okay— I'm coming!\" [stands and begins walking toward the trainee's position, favoring one side but moving steadily]",
+  "trigger": "walk-to-me command + conscious + can_hear=true + mobility=ambulatory",
+  "physiology_trace": "Consciousness (conscious), hearing capability (true), mobility state (ambulatory) — all three gates satisfied per Pillar 5 design test and SALT global-sort doctrine (triage-system.md Core Rules Rule 1). Minor injury permits ambulation without loss of function; compliance is a direct readout of physiological capacity, not scripted drama."
 }
 ```
 
 ### "wave your arm" / external hemorrhage / conscious / hearing / still
+
+**Loop outcome:** ESCALATED after 2 evaluation(s) [breaker: oscillation] — NOT shipped
 
 **Query:** `voice command SALT global sort compliance Wave your arm or make a purposeful movement external hemorrhage conscious still weak, pleading wave your arm purposeful movement assessed second Wave your arm or make a purposeful movement external hemorrhage conscious still weak, pleading wave your arm purposeful movement assessed second`
 
@@ -208,24 +224,11 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `casualty-model.md` > *Overview* (bm25=42.70)
    > A casualty in this game is not a health bar with a skin on it — it is a specific person with an authored injury loadout, a real physiology simulation underneath, and a face and body that reflect that simulation truthfully. This system is where those pieces come together into one actor the rest of the game can query and act on. Key facts driving this design: - Each casualty actor owns a Pulse physiology component (see `pulse-physiology-integration.md`) plus an authored injury loadout (see `scenario-authoring-data.md`). - This system owns the LOD/promotion decision referenced in `systems-index.md`'s Circular Dependencies note — it is the single point that decides whether a casualty is "live" (full physiology engine) or "baked" (pre-serialized trajectory), consuming trainee proximity/assessment-state as input. - Mobility/behavior state (ambulatory, purposeful-movement, still) is what `triag ...
 
-**Generated output (post-critic):**
-
-```json
-{
-  "command": "Wave your arm or make a purposeful movement",
-  "injury_type": "external hemorrhage",
-  "consciousness": "conscious",
-  "can_hear": true,
-  "mobility": "still",
-  "affect": "weak, pleading",
-  "compliance": "verbal-acknowledgement-no-move",
-  "response": "\"I— I can't… please, I'm hurt…\" [remains still, does not attempt movement]",
-  "trigger": "SALT Step 1 global-sort command (wave/purposeful-movement) + conscious + can_hear=true + mobility=still",
-  "physiology_trace": "Consciousness=conscious gates awareness of command; can_hear=true gates auditory reception; mobility=still (ground-truth physiology state from Pulse) prevents compliance with movement request despite hearing and understanding it — this casualty is assessed FIRST per SALT global-sort rule (still = tier-1 assessment priority)"
-}
-```
+**NO OUTPUT — ESCALATED (breaker: oscillation).** This request produced nothing the evaluator approved, so nothing shipped. Full round history: `escalated.json`.
 
 ### "if you can hear me, wave" / tension pneumothorax / UNCONSCIOUS
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `voice command SALT global sort compliance If you can hear me, wave your hand tension pneumothorax unconscious still unresponsive no response still assessed first If you can hear me, wave your hand tension pneumothorax unconscious still unresponsive no response still assessed first`
 
@@ -240,7 +243,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `triage-system.md` > *Interactions with Other Systems* (bm25=30.99)
    > - **Patient Assessment** provides the examine verbs (check breathing, check pulse, check mental status, check hemorrhage) that the individual assessment decision tree in Core Rules Rule 2 consumes as input. Triage System does not implement its own sensing — it reads Patient Assessment's output. - **Casualty Model** owns the casualty's ground-truth physiology state and the mobility/behavior state (ambulatory / purposeful-movement / still) that the global sort in Core Rules Rule 1 reads. - **Voice Command System** resolves the global-sort commands ("walk to me", "wave your arm") and the trainee's spoken category call into game actions; Triage System defines the grammar's *meaning*, Voice Command System defines how the utterance is recognized and dispatched. - **Treatment & Interventions** consumes the triage category and assessment findings to gate which MARCH-order interventions are conte ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -252,12 +255,14 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "affect": "unresponsive",
   "compliance": "no-response",
   "response": "[no response — remains still]",
-  "trigger": "wave/purposeful-movement command + unconscious + cannot hear",
-  "physiology_trace": "Level of consciousness (unconscious) and hearing capability (false) gate all compliance; mobility state (still) reflects inability to perform purposeful movement. Per SALT global sort (Core Rules Rule 1), casualties who do not respond to voice commands are assessed first."
+  "trigger": "wave command + unconscious + cannot hear",
+  "physiology_trace": "Level of consciousness (unconscious) gates hearing capability (false); mobility state derived from consciousness prevents purposeful movement"
 }
 ```
 
 ### "walk to the flag" / minor injury / conscious / DEAF / ambulatory
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `voice command SALT global sort compliance Move to the flag if you can walk minor injury conscious ambulatory confused, straining to understand hearing cannot hear does not comply Move to the flag if you can walk minor injury conscious ambulatory confused, straining to understand hearing cannot hear does not comply`
 
@@ -272,7 +277,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `casualty-model.md` > *Open Questions* (bm25=36.07)
    > | Question | Owner | Deadline | Resolution | |----------|-------|----------|-----------| | Exact LOD promotion/demotion trigger (distance threshold vs. explicit action) | game-designer | Before Detailed Design is finalized | [To be designed] | | Which UE construct implements the casualty actor (Blueprint class hierarchy, data asset composition)? | ue-blueprint-specialist | Phase 3 (Technical Setup) | → ADR (Phase 3) — not a GDD-time decision | | Pillar-5 gating constraint (per product-owner direction (2026-07-16)): the ambulatory / purposeful-movement / still behavior-state derivation must gate on consciousness and hearing capability, not physical ambulation alone — a deaf or unconscious casualty must not auto-comply with a spoken global-sort command just because their legs work (see `game-concept.md` Pillar 5 design test; `triage-system.md` Core Rules) | game-designer | Before the mobil ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -283,13 +288,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "mobility": "ambulatory",
   "affect": "confused, straining to understand",
   "compliance": "no-response",
-  "response": "[no response — remains still, eyes scanning the trainee's face and lips with visible confusion; head tilted slightly as if straining to parse meaning from visual cues alone]",
-  "trigger": "ambulatory-walk command + conscious + deaf",
-  "physiology_trace": "hearing capability = false (gates compliance per Pillar 5 design test; consciousness and mobility are present but insufficient without hearing to process spoken command)"
+  "response": "[no response — remains still, glancing around with furrowed brow as if trying to locate the source of ambient noise but unable to parse spoken words; physically capable of walking but does not move toward the flag]",
+  "trigger": "global-sort ambulation command + conscious + deaf + ambulatory",
+  "physiology_trace": "Consciousness: conscious (aware, able to see trainee gesturing). Hearing capability: false (cannot parse spoken command). Mobility state: ambulatory (legs functional, no physical barrier to walking). Per Pillar 5 design test and Open Questions resolution constraint, compliance gates on consciousness AND hearing AND mobility — a deaf casualty must not auto-comply with a spoken command just because their legs work. Non-compliance IS the clinical finding."
 }
 ```
 
 ### "squeeze my hand" / open chest wound / altered / hearing / purposeful
+
+**Loop outcome:** ESCALATED after 2 evaluation(s) [breaker: oscillation] — NOT shipped
 
 **Query:** `voice command SALT global sort compliance Squeeze my hand if you can hear me open/sucking chest wound altered purposeful-movement confused obeys commands mental status chest seal Squeeze my hand if you can hear me open/sucking chest wound altered purposeful-movement confused obeys commands mental status chest seal`
 
@@ -304,26 +311,13 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `triage-system.md` > *Ground-Truth Category Derivation* (bm25=38.63)
    > ``` category = derive_salt_category(breathing, obeys_commands_or_purposeful_movement, peripheral_pulse_present, respiratory_distress, hemorrhage_controlled, survivable_with_resources, minor_injuries_only) ``` | Variable | Type | Range | Source | Description | |----------|------|-------|--------|-------------| | breathing | bool | true/false | Pulse Physiology Engine (respiration rate > 0 after airway-opened check) | Whether the casualty is breathing after one airway-reposition attempt | | obeys_commands_or_purposeful_movement | bool | true/false | Pulse Physiology Engine (consciousness/LOC output) | SALT question (a) | | peripheral_pulse_present | bool | true/false | Pulse Physiology Engine (perfusion output) | SALT question (b) | | respiratory_distress | bool | true/false | Pulse Physiology Engine (respiratory rate, effort output) | SALT question (c) — inverted in the formula (question  ...
 
-**Generated output (post-critic):**
-
-```json
-{
-  "command": "Squeeze my hand if you can hear me",
-  "injury_type": "open/sucking chest wound",
-  "consciousness": "altered",
-  "can_hear": true,
-  "mobility": "purposeful-movement",
-  "affect": "confused",
-  "compliance": "non-verbal-movement",
-  "response": "[Squeezes weakly, then releases — hand drops back to chest. Eyes are open but unfocused; does not track the trainee's face.]",
-  "trigger": "squeeze-my-hand command + altered consciousness + hearing intact + purposeful-movement capable",
-  "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, capable of purposeful movement per obeys_commands_or_purposeful_movement SALT question a); hearing capability true; open/sucking chest wound drives respiratory effort but does not block motor compliance"
-}
-```
+**NO OUTPUT — ESCALATED (breaker: oscillation).** This request produced nothing the evaluator approved, so nothing shipped. Full round history: `escalated.json`.
 
 ## Ambient decline vocalizations (`ambient_decline`)
 
 ### external hemorrhage / EARLY / conscious
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `casualty vocalization deterioration external hemorrhage early conscious normal anxious but lucid perfusion blood loss coherent complaint external hemorrhage early conscious normal anxious but lucid perfusion blood loss coherent complaint`
 
@@ -338,7 +332,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `casualty-facial-animation.md` > *Summary* (bm25=11.02)
    > MetaHuman casualties carry a **Facial Expression Layer** in their Face AnimBP that blends Facial Pose Library poses, weighted by the output drivers this system computes from raw Pulse physiology (heart rate, pressures, SpO2, respiration rate, level of consciousness, hemorrhage, injuries, arrest) — never wired directly from a single raw vital. This system implements a **deterministic, layered physiology→affect→expression pipeline** — an established affect-modeling design pattern (physiology → derived features → pain/appraisal → coping policy → expression output; see Detailed Design → Core Rules) adopted here as this project's own design decision. Expression is COMPUTED from physiology at every stage, not hand-scripted, so it is reproducible and traceable back to a named variable at a specific time. It still requires SME validation for clinical plausibility before it can be trusted as a tr ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -348,13 +342,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "normal",
   "affect": "anxious but lucid",
   "is_intelligible_speech": true,
-  "vocalization": "I'm bleeding... it won't stop. Am I going to be okay?",
-  "trigger": "Homeostasis state transitions to Compensating; hemorrhage rate remains elevated while MAP stays within defended range; Stage 4 distress scalar crosses notable threshold",
-  "physiology_trace": "Shock probability crossing threshold (Stage 2 derived feature) driven by active hemorrhage rate and rising heart rate (Stage 1); MAP trend slope beginning negative deflection but MAP absolute value still within compensated range; perfusion index declining but above Decompensating threshold"
+  "vocalization": "I'm bleeding... there's so much blood. Am I gonna be okay?",
+  "trigger": "Homeostasis state enters Compensating; hemorrhage rate remains active; shock probability crosses threshold while MAP remains within defended range",
+  "physiology_trace": "Shock probability (Stage 2 derived feature) crossing threshold; active hemorrhage rate (Stage 1); Stage 4 distress scalar rising above 'notable' threshold while fear scalar remains moderate; coping mode = seek-help (Stage 6)"
 }
 ```
 
 ### external hemorrhage / MID / altered (confusion)
+
+**Loop outcome:** clean on first evaluation
 
 **Query:** `casualty vocalization deterioration external hemorrhage mid altered normal confused, agitated perfusion index shock compensating agitation external hemorrhage mid altered normal confused, agitated perfusion index shock compensating agitation`
 
@@ -369,7 +365,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `triage-system.md` > *Ground-Truth Category Derivation* (bm25=10.01)
    > ``` category = derive_salt_category(breathing, obeys_commands_or_purposeful_movement, peripheral_pulse_present, respiratory_distress, hemorrhage_controlled, survivable_with_resources, minor_injuries_only) ``` | Variable | Type | Range | Source | Description | |----------|------|-------|--------|-------------| | breathing | bool | true/false | Pulse Physiology Engine (respiration rate > 0 after airway-opened check) | Whether the casualty is breathing after one airway-reposition attempt | | obeys_commands_or_purposeful_movement | bool | true/false | Pulse Physiology Engine (consciousness/LOC output) | SALT question (a) | | peripheral_pulse_present | bool | true/false | Pulse Physiology Engine (perfusion output) | SALT question (b) | | respiratory_distress | bool | true/false | Pulse Physiology Engine (respiratory rate, effort output) | SALT question (c) — inverted in the formula (question  ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 1 evaluation(s)):**
 
 ```json
 {
@@ -379,13 +375,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "normal",
   "affect": "confused, agitated",
   "is_intelligible_speech": true,
-  "vocalization": "\"Cold... why's it... I need— where... what's...?\"",
-  "trigger": "Homeostasis state = Compensating; consciousness level declining into altered range; no trainee interaction for >15 seconds",
-  "physiology_trace": "Mean arterial pressure (MAP) trend slope falling while body compensates; perfusion index dropping below baseline; consciousness level (LOC) declining from conscious threshold toward altered range; shock probability crossing Compensating threshold"
+  "vocalization": "\"Why... why's everything spinning? I was just... where am I? Need to get up... need to...\"",
+  "trigger": "Homeostasis state transitions from Compensating to early Decompensating; MAP trend slope falls below defended range; casualty enters altered consciousness threshold without yet crossing into unconsciousness",
+  "physiology_trace": "Falling MAP (mean arterial pressure) below defended compensation range + declining level of consciousness entering altered threshold — drives Stage 2 homeostasis state (Decompensating) and Stage 4 distress/control-loss appraisal scalars, manifesting as confusion and agitation per Stage 6 coping mode (seek-help transitioning toward dissociate as belief-state divergence increases)"
 }
 ```
 
 ### tension pneumothorax / MID / altered / distress
+
+**Loop outcome:** converged after 1 refine round
 
 **Query:** `casualty vocalization deterioration tension pneumothorax mid altered distress air-hungry, frightened SpO2 hypoxia respiration rate tension pneumothorax needle decompression compensating agitation tension pneumothorax mid altered distress air-hungry, frightened SpO2 hypoxia respiration rate tension pneumothorax needle decompression compensating agitation`
 
@@ -400,7 +398,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `treatment-interventions.md` > *Overview* (bm25=34.62)
    > This is where the trainee's hands do the actual life-saving work — but only the work that real warm-zone doctrine permits. Every intervention here is scoped to life threats, ordered by MARCH, and produces a real physiological response because it drives an actual Pulse action, not a scripted animation. Key facts driving this design: - **Verb set (warm-zone, life-threats-only scope)**: tourniquet application; wound packing (hemostatic or plain gauze) plus pressure dressing; chest seal (vented preferred) for open/sucking chest wounds; needle decompression (2nd intercostal space) for tension pneumothorax; NPA/OPA airway adjuncts; supplemental oxygen; recovery position; drag/carry extraction to the Casualty Collection Point. - Full head-to-toe workups, spinal immobilization rituals, and IV fluid resuscitation wait for the cold zone / evacuation phase — performing them in the warm zone is a sc ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 2 evaluation(s)):**
 
 ```json
 {
@@ -409,14 +407,16 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "consciousness": "altered",
   "respiratory_status": "distress",
   "affect": "air-hungry, frightened",
-  "is_intelligible_speech": false,
-  "vocalization": "Gasping breaths punctuated by fragmentary confused speech: \"Can't... where... I can't...\" — words clipped short by air hunger, each phrase breaking into a grunt or whimper mid-attempt",
-  "trigger": "Altered consciousness onset with persistent respiratory distress; casualty no longer tracking trainee movement or environment coherently",
-  "physiology_trace": "SpO2 declining below 85% as untreated tension pneumothorax collapses lung volume and impairs oxygenation; altered mental status reflects cerebral hypoxia from falling arterial oxygen saturation"
+  "is_intelligible_speech": true,
+  "vocalization": "Can't— breathe— where—? Help— can't—",
+  "trigger": "SpO2 has fallen below 85% and continues to decline; casualty shows altered mental status with persisting air hunger despite increased respiratory effort",
+  "physiology_trace": "Declining SpO2 (oxygen saturation) coupled with rising intrathoracic pressure from untreated tension pneumothorax; hypoxia produces confusion and disorientation while respiratory distress remains severe"
 }
 ```
 
 ### open/sucking chest wound / LATE / unconscious
+
+**Loop outcome:** converged after 1 refine round
 
 **Query:** `casualty vocalization deterioration open/sucking chest wound late unconscious distress fading falling SpO2 level of consciousness quiet moan open sucking chest wound chest seal unconscious vocalization suppressed open/sucking chest wound late unconscious distress fading falling SpO2 level of consciousness quiet moan open sucking chest wound chest seal unconscious vocalization suppressed`
 
@@ -431,7 +431,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `treatment-interventions.md` > *Summary* (bm25=36.56)
    > The trainee's warm-zone life-threat intervention verb set — **tourniquet application, wound packing + pressure dressing, chest seal, needle decompression, NPA/OPA airway adjuncts, supplemental O2, recovery position, and drag/carry extraction** — each mapped 1:1 to a Pulse Physiology Engine action call. Full workups, spinal immobilization rituals, and IV fluids are explicitly out of scope for this system (they belong to a later cold-zone phase, not modeled in the POC). > **Quick reference** — Layer: `Core` · Priority: `MVP` · Key deps: `Casualty Model, Patient Assessment, VR Interaction & Locomotion, Pulse Physiology Integration`
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 2 evaluation(s)):**
 
 ```json
 {
@@ -441,13 +441,15 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "distress",
   "affect": "fading",
   "is_intelligible_speech": false,
-  "vocalization": "Shallow, wet gurgling breaths becoming increasingly irregular, separated by lengthening pauses; faint respiratory effort with diminishing air movement",
-  "trigger": "Unconscious casualty with untreated open/sucking chest wound continuing to deteriorate; no chest seal applied, progressive respiratory failure",
-  "physiology_trace": "SpO2 critically low (<70%), respiratory rate falling toward agonal pattern, perfusion index dropping as hypoxia-driven cardiovascular collapse progresses"
+  "vocalization": "Shallow, irregular gasping—barely audible respiratory effort with long pauses between attempts; wet gurgling sound from chest wound site; no vocalization.",
+  "trigger": "Casualty has entered unconscious state with critically impaired respiration; SpO2 has fallen below 60% while open chest wound continues compromising lung function; no trainee interaction for extended period.",
+  "physiology_trace": "SpO2 (oxygen saturation) at 55-60% and declining; respiratory rate severely depressed at 4-6 breaths/min and irregular; perfusion index dropping below 0.5 as circulatory compensation fails; level of consciousness at unconscious baseline with no response to stimuli. The open/sucking chest wound continues allowing atmospheric pressure into pleural space, collapsing lung tissue and driving progressive hypoxia that has eliminated consciousness and is approaching respiratory arrest."
 }
 ```
 
 ### airway obstruction / LATE / unconscious / obstructed
+
+**Loop outcome:** converged after 1 refine round
 
 **Query:** `casualty vocalization deterioration airway obstruction late unconscious obstructed agonal hypoxia silence agonal SpO2 airway obstruction late unconscious obstructed agonal hypoxia silence agonal SpO2`
 
@@ -462,7 +464,7 @@ For each content type and request: the exact retrieval query, the top retrieved 
 4. `casualty-facial-animation.md` > *Primary-emotion computation (Stage 4)* (bm25=9.79)
    > General form, one instance per discrete primary emotion `x`: ``` emotion_x = clamp01( sum_i( w_i * feature_i ) ) ``` where `feature_i` are normalized physiology/derived-feature inputs from Stages 1–2, and `w_i` are per-emotion, per-input weights. **Worked example form — fear**: ``` fear = clamp01( w1 * shock_probability + w2 * max(0, hr_slope_norm) + w3 * (1 - spo2) ) ``` | Variable | Type | Range | Source | Description | |----------|------|-------|--------|-------------| | `shock_probability` | float | 0..1 | Stage 2 derived feature | Likelihood the casualty is in or entering shock | | `hr_slope_norm` | float | -1..1 (only the positive/rising direction contributes here, via `max(0, ·)`) | Stage 2 derived feature, normalized HR trend slope | Rate of change of heart rate, normalized | | `spo2` | float | 0..1 (normalized from 0–100%) | Stage 1 physiological input | Blood oxygen saturation; ...
 
-**Generated output (post-critic):**
+**Generated output (evaluator-approved, 2 evaluation(s)):**
 
 ```json
 {
@@ -472,8 +474,8 @@ For each content type and request: the exact retrieval query, the top retrieved 
   "respiratory_status": "obstructed",
   "affect": "agonal",
   "is_intelligible_speech": false,
-  "vocalization": "Faint stridor—barely audible breath sounds against full obstruction—then silence",
-  "trigger": "Level of consciousness drops below unconsciousness threshold (Stage 1 physiological input) while airway remains obstructed; arrest flag not yet set but perfusion index critically low",
-  "physiology_trace": "Level of consciousness (LOC) below unconsciousness threshold + SpO2 critically low (approaching arrest) + perfusion index critically degraded. Per the Hard-override rule (casualty-facial-animation.md Core Rules), LOC below unconsciousness threshold forces the Unconscious output state, suppressing vocalization and gaze. The obstruction prevents gas exchange; falling SpO2 drives shock probability and fear (Stage 4 appraisal) before consciousness is lost, but once unconscious the appraisal/coping path is bypassed entirely. The faint stridor represents the final involuntary respiratory effort against complete obstruction before the system enters arrest."
+  "vocalization": "Silence, broken only by occasional faint involuntary airway sound—minimal agonal reflex breathing",
+  "trigger": "Level of consciousness has fallen below the unconsciousness threshold; obstructed airway prevents effective ventilation; perfusion index critically low",
+  "physiology_trace": "Level of consciousness (Stage 1) below unconsciousness threshold triggers Hard-override rule forcing Unconscious output state (vocalization suppressed except minimal agonal reflex); SpO2 (Stage 1) critically low from obstructed airway; perfusion index (Stage 2 derived feature) approaching zero as MAP falls; homeostasis-state (Stage 2) at Arrest boundary"
 }
 ```

@@ -13,8 +13,9 @@ and **MARCH**-ordered interventions in a re-escalating warm zone.
 
 The content type is **casualty voice**. The pipeline retrieves from the game's
 own design documents (RAG), generates a line, has an **Evaluator** check it
-against a rule taken from those documents, sends failures back through a
-**Refiner**, and **re-evaluates every correction**. A **Circuit Breaker**
+against a hard rule the design docs state — **an unconscious casualty produces
+no words** — sends failures back through a **Refiner**, and **re-evaluates
+every correction**. A **Circuit Breaker**
 quarantines anything the loop cannot get past the Evaluator instead of shipping
 it.
 
@@ -123,21 +124,129 @@ got up to four and was refused.
 
 ## What the Evaluator caught
 
-<!-- FILL AFTER LIVE RUN -->
+**The live run: 15 requests, one GER loop each.** From `output/critic_log.md`:
 
-> ⚠️ **PLACEHOLDER — FILL AFTER LIVE RUN.** (The HTML marker
-> `<!-- FILL AFTER LIVE RUN -->` sits directly above this line in the source;
-> it is invisible when rendered, which is why this banner exists too.)
+> **15 item(s):** 9 clean on the first evaluation, 4 converged after refinement,
+> **2 ESCALATED**
 
-*This section needs the live run, which needs an Anthropic API key (not present
-in the build environment). After running `uv run python -m pipeline`, replace
-this paragraph with: the number of items clean on the first pass / converged
-after refinement / escalated; at least one concrete before → after where the
-re-evaluation of a correction mattered; and, if anything escalated, which
-request and which breaker fired, quoted from `output/escalated.json`.*
+**13 items shipped** — 5 in `pain_barks.json`, 3 in `command_responses.json`, 5
+in `ambient_decline.json`. The two escalated items were withheld from the
+content files and quarantined in `escalated.json` (`escalated_count: 2`). Both
+were command-response items, which is why that one file holds 3 of its 5
+requests. Every round of every item is in `critic_log.md`.
 
-*What is already proven without a key is the loop itself — see
-[Proof without an API key](#proof-without-an-api-key).*
+This is one run. I have not measured how much the split varies run to run, so
+9 / 4 / 2 is an observation, not a rate.
+
+### A correction that only survived because it was re-checked
+
+`ambient_decline` — **tension pneumothorax / MID / altered / distress**. Round 1
+judged the generator's draft **FAIL** with two violations. The decisive one is
+**R1, RESPIRATORY-DISTRESS SPEECH**, quoted from `critic_log.md`:
+
+> The vocalization 'I can't— can't get air— where am I? Help me, I can't— I
+> can't—' is too long and contains too many distinct clauses for a casualty in
+> severe respiratory distress. With respiratory_status = distress and declining
+> SpO2 below 85%, speech must be clipped to a few words per breath maximum. The
+> phrase 'where am I? Help me' represents a complete separate thought that
+> requires breath control this casualty does not have.
+
+**R8** (decline-stage consistency) was cited alongside it for the same length
+problem, measured against mid-stage decline rather than against breath.
+
+```json
+// generator draft — vocalization
+"I can't— can't get air— where am I? Help me, I can't— I can't—"
+
+// shipped, after round 2 judged the correction PASS (clean)
+"Can't— breathe— where—? Help— can't—"
+```
+
+The correction is clinically right because in this game speech length *is* a
+vital sign. This item's own trigger says SpO2 *"has fallen below 85% and
+continues to decline"*; at that point a casualty gets a few words per breath, so
+a draft carrying two complete clauses and an intact question silently tells the
+trainee there is more respiratory reserve here than there is. The shipped line
+is four fragments and no complete thought — what that physiology actually sounds
+like — and the confusion the item exists to convey survives in the stranded
+"where—?".
+
+The other three converged items were the same shape — a draft failed on a cited
+rule, the correction was re-judged, and only the approved text was written —
+including the declared rule **R2** firing on the late-stage unconscious
+airway-obstruction item, whose draft described active stridor and gasping and
+whose shipped line is silence broken by a faint involuntary airway sound.
+
+In Assignment #4 that correction would have shipped unjudged, because A#4's
+critic corrected an item once and wrote the correction out without re-checking
+it. Here round 2 judged it, and only then was it written.
+
+### The Circuit Breaker firing on real content
+
+Two items escalated. Both are `command_responses`, both tripped the
+**oscillation** breaker at 2 evaluations and 1 refine round.
+
+**1. "wave your arm" / external hemorrhage / conscious / hearing / still.**
+Violation counts by round: **1 → 3**. Round 1 flagged one R4 violation; the
+refiner's fix came back with three (R4, R8, R5). The two rounds are arguing
+opposite sides of the same taxonomy. Round 1's R4:
+
+> With mobility='still', the physiology does not support purposeful movement AT
+> ALL, so there should be NO visible attempt.
+
+Round 2's unresolved R4, on the candidate that removed the attempt:
+
+> 'still' is distinct from 'purposeful-movement' and 'ambulatory' in the SALT
+> global sort taxonomy. The 'still' state means the casualty cannot perform
+> purposeful movement at all (not just that they can't walk). Therefore, a
+> conscious/hearing/still casualty responding to 'wave your arm' should attempt
+> but fail to comply, or explain their inability…
+
+Round 1 demanded no attempt; round 2, having got no attempt, asked for an
+attempt or an explanation. That is not a wording defect the refiner can fix. It
+is a real hole in my own design docs, and I can point at it:
+`casualty-model.md` names the three mobility states the SALT global sort reads
+(*"ambulatory, purposeful-movement, still"*) and then marks their derivation
+**"[To be designed] — … how mobility/behavior state
+(ambulatory/purposeful-movement/still) is derived from the physiology state for
+the SALT global sort."** There is no authored answer to whether a conscious,
+hearing casualty in the *still* queue may visibly try and fail, so both rounds
+are defensible and neither is checkable. A fourth API call would have kept
+trading the same objection.
+
+**2. "squeeze my hand" / open chest wound / altered / hearing / purposeful.**
+Violation counts by round: **2 → 2** — the same two rules (R1, R8) both times.
+The unresolved R1 fails a candidate it has just called compliant:
+
+> The current response states '[no speech attempted]' which is compliant, but
+> the physiology_trace needs to be clearer that the absence of speech is BECAUSE
+> of respiratory distress, not merely that speech would be fragmented IF
+> attempted.
+
+R1 as written constrains *speech*; this objection is about the wording of the
+`physiology_trace` field, which R1 never mentions. R8's unresolved objection is
+the same species — it wants the decline stage named explicitly in the trace.
+Both are demands the rule list does not actually state, so there is no wording
+that provably satisfies them. Round 2's proposed correction does add
+`decline_stage = mid` and the causal phrasing; whether a third round would have
+passed it is unknown, because the breaker fired first, deliberately. That is the
+trade the oscillation rule makes: a bounded cost, and a human gets the complete
+round history instead of a line nobody approved.
+
+**What a human should do**, per item, before re-running:
+
+- *"wave your arm"* — decide what "still" means in this game (no motor output at
+  all, or no *purposeful* movement with failed attempts permitted), write that
+  into the SALT taxonomy in `casualty-model.md`, then either restate R4 to match
+  or drop the request as unanswerable.
+- *"squeeze my hand"* — decide whether R1 and R8 constrain the
+  `physiology_trace` field or only the response text, and say so in the rule
+  text. As written, the Evaluator can always ask for one more clarifying clause.
+
+Neither is fixable by the loop, which is the case the breaker exists for. What
+the loop is entitled to claim here is narrower than "the Evaluator was right":
+it caught a genuine conflict between the request, the rule list, and the GDD,
+refused to ship into it, and left a complete record.
 
 ## The content gap this fills
 
@@ -174,13 +283,13 @@ One live run writes to `output/`:
 | `retrieval_trace.md` | Per item: the exact query, the top retrieved chunk(s) with source doc + heading, and the resulting output — side by side. Escalated items appear marked and **without** an output block. |
 | `critic_log.md` | Per item: the generator's draft, then **every** Evaluator round — what was judged, the violations, the correction the next round re-checked — plus an Escalations section |
 
-The five A#4 files under `output/` were produced by the A#4 live run at commit
-`0d72036`, before the loop existed, and they remain there in that commit as
-that assignment's evidence. **The A#6 live run overwrites them in place** —
-`run_live` writes to the same paths — so after the next run, `output/` holds
-A#6 artifacts (including `escalated.json` and the per-round `critic_log.md`
-format) and A#4's are recoverable from `0d72036`. Any quotation of A#4 output
-in the appendix below is a quotation of that commit, not of the working tree.
+`output/` now holds the **A#6** run's artifacts, including `escalated.json` and
+the per-round `critic_log.md` format. The five A#4 files that used to sit at
+these paths were produced by the A#4 live run at commit `0d72036`, before the
+loop existed; `run_live` writes to the same paths, so the A#6 run overwrote them
+in place and A#4's remain recoverable from that commit
+(`git show 0d72036:output/critic_log.md`). Any quotation of A#4 output in the
+appendix below is a quotation of that commit, not of the working tree.
 
 Each generated item is **pydantic-validated structured JSON**: the line text
 (or a described non-verbal vocalization), the trigger/gating condition, the
@@ -265,7 +374,7 @@ locked dependency set.
 Windows PowerShell:
 
 ```powershell
-git clone <this-repo-url>
+git clone https://github.com/cjosewski/golden-hour-content-pipeline.git
 cd golden-hour-content-pipeline
 uv sync
 
@@ -274,10 +383,7 @@ uv run python -m pipeline.loop_selftest   # GER loop + circuit breaker (5 cases)
 uv run python -m pipeline.selftest        # retrieval self-test (3 known queries)
 uv run python -m pipeline --no-llm        # dry run: queries + chunks + prompts
 
-# The same three, through the CLI:
-uv run python -m pipeline --loop-selftest
-uv run python -m pipeline --selftest
-uv run python -m pipeline --no-llm
+# The same three are also reachable as CLI flags: --loop-selftest, --selftest, --no-llm
 
 # Live run — needs a key:
 $env:ANTHROPIC_API_KEY = "sk-ant-your-key"
@@ -291,16 +397,20 @@ Notes:
 - The model defaults to `claude-sonnet-4-5`; override with
   `$env:MODEL = "<model-id>"`.
 - `--top-k N` overrides how many chunks are retrieved per request.
+- A live run **overwrites `output/`** in place. The artifacts reported in
+  [What the Evaluator caught](#what-the-evaluator-caught) are that run's; re-run
+  only if you mean to replace them. The three offline checks write nothing.
 - **Offline vs live.** All three offline checks run with no key. Only
   `uv run python -m pipeline` calls Anthropic.
 
 ## Proof without an API key
 
-There is no Anthropic key in the build environment, so the loop is proven
+The live run above needed a key. The loop is **also** proven with no key at all,
 against a **scripted stub client** — no network, fully deterministic, same
-result every run. The stub replaces only the model; the real `generate_item`,
-`critique_item`, and `run_ger_loop` code paths execute unchanged, including
-JSON extraction and pydantic validation of every item.
+result every run — so a grader can verify the loop and its breaker on a clean
+clone without spending a cent. The stub replaces only the model; the real
+`generate_item`, `critique_item`, and `run_ger_loop` code paths execute
+unchanged, including JSON extraction and pydantic validation of every item.
 
 `uv run python -m pipeline.loop_selftest` runs five cases and exits non-zero on
 any failure:
@@ -311,12 +421,11 @@ any failure:
 | **B** converges | Fails once, the correction is **re-evaluated**, then passes. Exactly 1 refine round; the shipped text is the corrected text, and round 2's candidate is asserted equal to round 1's correction. |
 | **C** attempt cap | Never converges with violations falling 4 → 3 → 2 → 1, so the **cap** (not oscillation) stops it at 4 Evaluator passes. `final` is `None`; nothing ships. |
 | **D** oscillation | Violation count stays flat (2, 2) and the breaker fires at round 2 — provably *early*: four verdicts are scripted but only two may be consumed, and the fourth is a **passing** one. Disable the breaker and the loop runs on to that pass and reports `converged`, so case D fails nine checks. The early stop is what the assertions detect, not something they assume. |
-| **E** full `run_live` | The real orchestrator end to end against the real knowledge base, writing real artifacts to a temp directory. Asserts the quarantined text is **absent** from all three content files and from the retrieval trace, **present** in `escalated.json` with all four rounds, that 14 of 15 items ship, that the converged item shipped its refined text and not its draft, and that the console summary shouts the breaker. |
+| **E** full `run_live` | The real orchestrator end to end against the real knowledge base, writing real artifacts to a temp directory. Asserts the quarantined text is **absent** from all three content files and from the retrieval trace, **present** in `escalated.json` with all four rounds, that 14 of 15 items ship (this scenario scripts exactly one escalation — not the live run's count), that the converged item shipped its refined text and not its draft, and that the console summary shouts the breaker. |
 
 Case E redirects the output directory to a temporary folder on purpose: the
-committed files under `output/` are graded live-run evidence, and a self-test
-that overwrote them with stub text would destroy the thing it exists to
-support.
+files under `output/` are the graded live-run evidence, and a self-test that
+overwrote them with stub text would destroy the thing it exists to support.
 
 ### What is verified vs. not (Assignment #6)
 
@@ -329,12 +438,16 @@ support.
   filter deliberately regressed (escalated items shipped anyway, as A#4 would
   have). It failed with three specific check failures rather than passing
   quietly, so the assertions are real, not decorative.
-- **Not yet verified:** the loop against the live Anthropic API. Every case
-  above scripts the model's replies, so what is proven is the loop's control
-  flow, its accounting, and its shipping rule — **not** how often the real
-  Evaluator disagrees, converges, or escalates. Those numbers arrive with the
-  live run and belong in
-  [What the Evaluator caught](#what-the-evaluator-caught).
+- **Verified live:** the loop against the live Anthropic API
+  (`claude-sonnet-4-5`) for all 15 requests — 9 clean, 4 converged, 2 escalated,
+  13 items shipped, written to `output/`. The finding, with the quoted
+  violations, is in
+  [What the Evaluator caught](#what-the-evaluator-caught). The distinction
+  between offline and live still matters: the offline cases script the model's replies,
+  so what they prove is the loop's control flow, its accounting, and its
+  shipping rule — only the live run shows how often the *real* Evaluator
+  actually disagrees, converges, or escalates. And that is one run, not a
+  measured rate.
 - **Still not verified (unchanged from A#4):** that these lines survive contact
   with the UE 5.8 runtime, and clinical plausibility beyond my own judgement as
   the project's subject-matter expert of record.
@@ -359,18 +472,22 @@ support.
 | Criterion | Where it is satisfied |
 |---|---|
 | **Working Pipeline** | `run_ger_loop` in `pipeline/generation.py`: Generator drafts, Evaluator judges, Refiner's correction is fed back and **re-evaluated**, and two Circuit-Breaker conditions escalate what the loop cannot self-correct. `pipeline/loop_selftest.py` proves all four states offline (clean / converged / attempt-cap / oscillation) plus a full `run_live` end to end |
-| **Evaluator Quality** | The 8-rule list in `pipeline/prompts.py`, each rule citing its GDD section. The declared rule, **R2 UNCONSCIOUS = NO WORDS**, is quoted from `knowledge_base/casualty-facial-animation.md` > *Core Rules* (the hard-override rule) in [What the Evaluator enforces](#what-the-evaluator-enforces). Three of the fifteen requests are built to sit on a rule so the Evaluator has a real break to catch |
-| **Game Connection** | The game is named throughout (**Golden Hour**, UE 5.8 VR triage trainer); the content type is casualty voice, keyed to the runtime's own injury/consciousness/hearing/mobility fields with a `physiology_trace` per line; [What the Evaluator caught](#what-the-evaluator-caught) reports the live-run finding |
+| **Evaluator Quality** | The 8-rule list in `pipeline/prompts.py`, each rule citing its GDD section. The declared rule, **R2 UNCONSCIOUS = NO WORDS**, is quoted from `knowledge_base/casualty-facial-animation.md` > *Core Rules* (the hard-override rule) in [What the Evaluator enforces](#what-the-evaluator-enforces). Seven of the fifteen requests are built to sit on a rule so the Evaluator has a real break to catch |
+| **Game Connection** | The game is named throughout (**Golden Hour**, UE 5.8 VR triage trainer); the content type is casualty voice, keyed to the runtime's own injury/consciousness/hearing/mobility fields with a `physiology_trace` per line; [What the Evaluator caught](#what-the-evaluator-caught) reports the live-run finding — 13 of 15 items shipped, and the 2 quarantined ones failed on a real hole in this game's own SALT "still" taxonomy and its rule list, not on generic prose problems |
 | **ReadMe** | [Pre-Build Declaration](#pre-build-declaration) (all three answers, under the 150-word limit), [What this pipeline produces](#what-this-pipeline-produces), [What the Evaluator enforces](#what-the-evaluator-enforces), [The GER loop and the Circuit Breaker](#the-ger-loop-and-the-circuit-breaker), and [What the Evaluator caught](#what-the-evaluator-caught) |
 
 ---
 
-# Appendix — Assignment #4 (the RAG foundation this extends)
+# Appendix — Assignment #4 (not part of the #6 submission; prior assignment's record)
+
+> **Note:** `output/` now holds the **A#6** run's artifacts. Every line quoted
+> below is from commit `0d72036`, recoverable with
+> `git show 0d72036:output/pain_barks.json`.
 
 Everything below documents the Assignment #4 submission, whose pipeline this
 one extends. It describes the **single-pass** behaviour (one critique, no
-re-evaluation, no breaker) as it stood at commit `0d72036`, and the five
-artifacts committed under `output/` are that run's. It is preserved as A#4's
+re-evaluation, no breaker) as it stood at commit `0d72036`, where the five
+artifacts under `output/` were that run's. It is preserved as A#4's
 evidence, not as a description of the current loop.
 
 > **Assignment #3 vs #4.** My A#3 repo (`golden-hour-agent-crew`) fed the crew
@@ -394,11 +511,12 @@ evidence, not as a description of the current loop.
 
 **Live run — commit `0d72036`** (*"live run — commit the graded evidence"*).
 That commit is the first full generate → critique pass, and all five artifacts
-are committed and tracked: `output/pain_barks.json`,
+were committed and tracked there: `output/pain_barks.json`,
 `output/command_responses.json`, `output/ambient_decline.json`,
 `output/critic_log.md`, `output/retrieval_trace.md`. 15 items generated, 4
 revised by the critic, 11 passed clean. Every line attributed to the artifacts
-below is copied verbatim out of those committed files.
+below was copied verbatim out of those files **as they stood at `0d72036`** —
+the A#6 run has since overwritten those same paths in the working tree.
 
 ### Best bark
 
@@ -658,8 +776,9 @@ Three, all with observable before/after in the repo:
   loop against Anthropic (`claude-sonnet-4-5`) for all 15 requests. It produced
   the three `output/*.json` content files (5 pydantic-validated items each) plus
   `retrieval_trace.md` and `critic_log.md`; the critic revised 4 of 15 items with
-  cited rule violations and passed 11 clean. Those five files are committed as
-  generated.
+  cited rule violations and passed 11 clean. Those five files were committed as
+  generated at `0d72036`, which is where they remain — the A#6 run has
+  overwritten those paths in the working tree.
 - **Not verified:** that these lines survive contact with the runtime — nothing
   has been imported into the UE 5.8 project yet, so "game-ready JSON" means
   correctly *shaped* for the runtime keys, not consumed by it. Clinical

@@ -1,21 +1,16 @@
-# Critic Log
+# Evaluator Log (GER loop)
 
-Each item's pre-critic draft, the violations the critic flagged, and the corrected post-critic version. A visible before/after here is the consistency-checking evidence.
-> 4 of 15 items were revised by the critic.
+Per item: the generator's draft, then EVERY evaluator round — what was judged, the violations flagged, and the refiner's correction that the next round re-checked. The convergence path is the point: a correction is only allowed to ship after an evaluator pass approved it. Items that never converged are in the Escalations section at the bottom and are absent from the content files.
 
+> **15 item(s):** 9 clean on the first evaluation, 4 converged after refinement, **2 ESCALATED** (withheld from the content files — see the Escalations section).
 
 ## Pain / plea barks (`pain_barks`)
 
 ### external hemorrhage / severe / conscious / fearful
 
-**Critic verdict:** REVISED
+**Outcome:** converged after 1 refine round (2 evaluation(s), 1 refine round(s))
 
-**Violations flagged:**
-
-- R7. GROUNDED, NON-HEROIC TONE: The vocalization 'Oh God—I'm bleeding out—please help me!' crosses into melodramatic territory with 'bleeding out' (a cinematic phrase rather than grounded reality). A real person in severe hemorrhage would more likely reference what they see/feel directly ('I'm bleeding', 'There's so much blood') rather than using the theatrical shorthand 'bleeding out'. The tone reads as scripted drama rather than documentary realism.
-- R5. PHYSIOLOGY-TRACEABILITY: The physiology_trace value 'hemorrhage' is too vague. Per the GDD chunks, the system provides 'hemorrhage rate' as the named variable (Chunk 2: 'hemorrhage' listed among raw physiology outputs; Chunk 4: 'hemorrhage_controlled' and 'uncontrolled hemorrhage' as specific states). The trace must name the specific variable that crossed the threshold mentioned in the trigger, which would be 'hemorrhage rate' not the general category 'hemorrhage'.
-
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -25,13 +20,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "fearful",
   "is_intelligible_speech": true,
-  "vocalization": "Oh God—I'm bleeding out—please help me!",
-  "trigger": "Hemorrhage rate crosses severe threshold while casualty remains conscious with normal respiratory function; fear appraisal active",
+  "vocalization": "I'm bleeding—please, I'm bleeding so much!",
+  "trigger": "Pain spike from severe uncontrolled hemorrhage crosses threshold while casualty remains conscious",
   "physiology_trace": "hemorrhage"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **FAIL**, 1 violation(s)
+
+- R5. PHYSIOLOGY-TRACEABILITY: physiology_trace is 'hemorrhage' which is not a named physiology variable according to the retrieved context. The GDD chunks list specific variables: 'heart rate, pressures, SpO2, respiration rate, level of consciousness, hemorrhage, injuries, arrest' and 'hemorrhage rate'. The trace should be 'hemorrhage rate' (the measurable physiological variable) not 'hemorrhage' (the injury category).
+
+Refiner correction proposed in round 1 (re-checked in round 2 if the budget allowed):
 
 ```json
 {
@@ -41,17 +40,35 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "fearful",
   "is_intelligible_speech": true,
-  "vocalization": "Oh God—there's so much blood—please, I need help!",
-  "trigger": "Hemorrhage rate crosses severe threshold while casualty remains conscious with normal respiratory function; fear appraisal active",
+  "vocalization": "I'm bleeding—please, I'm bleeding so much!",
+  "trigger": "Pain spike from severe uncontrolled hemorrhage crosses threshold while casualty remains conscious",
+  "physiology_trace": "hemorrhage rate"
+}
+```
+
+**Round 2** — judged the refiner correction from round 1: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
+
+```json
+{
+  "injury_type": "external hemorrhage",
+  "severity": "severe",
+  "consciousness": "conscious",
+  "respiratory_status": "normal",
+  "affect": "fearful",
+  "is_intelligible_speech": true,
+  "vocalization": "I'm bleeding—please, I'm bleeding so much!",
+  "trigger": "Pain spike from severe uncontrolled hemorrhage crosses threshold while casualty remains conscious",
   "physiology_trace": "hemorrhage rate"
 }
 ```
 
 ### tension pneumothorax / critical / conscious / respiratory distress
 
-**Critic verdict:** PASS (clean)
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -61,13 +78,15 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "distress",
   "affect": "panicked",
   "is_intelligible_speech": true,
-  "vocalization": "I can't—I can't breathe!",
-  "trigger": "Repeating bark during critical tension pneumothorax with respiratory distress, before needle decompression intervention",
-  "physiology_trace": "Respiration rate, SpO2, intrathoracic pressure (tension pneumothorax pathology modeled by Pulse)"
+  "vocalization": "I can't— can't breathe— help me—!",
+  "trigger": "Repeating pain/plea bark during active tension pneumothorax with critical severity and respiratory distress, before needle decompression intervention",
+  "physiology_trace": "Respiration rate, SpO2, and cardiac output (tension pneumothorax compresses venous return and impairs gas exchange)"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -77,17 +96,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "distress",
   "affect": "panicked",
   "is_intelligible_speech": true,
-  "vocalization": "I can't—I can't breathe!",
-  "trigger": "Repeating bark during critical tension pneumothorax with respiratory distress, before needle decompression intervention",
-  "physiology_trace": "Respiration rate, SpO2, intrathoracic pressure (tension pneumothorax pathology modeled by Pulse)"
+  "vocalization": "I can't— can't breathe— help me—!",
+  "trigger": "Repeating pain/plea bark during active tension pneumothorax with critical severity and respiratory distress, before needle decompression intervention",
+  "physiology_trace": "Respiration rate, SpO2, and cardiac output (tension pneumothorax compresses venous return and impairs gas exchange)"
 }
 ```
 
 ### airway obstruction / severe / conscious / obstructed
 
-**Critic verdict:** PASS (clean)
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -97,13 +116,15 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "obstructed",
   "affect": "distressed",
   "is_intelligible_speech": false,
-  "vocalization": "[harsh inspiratory stridor with panicked catch on each breath]",
-  "trigger": "Idle/ambient bark during severe airway obstruction while conscious and distressed, before any airway adjunct intervention",
-  "physiology_trace": "Airway resistance/obstruction level; respiration rate; level of consciousness"
+  "vocalization": "[high-pitched inspiratory stridor with panicked attempts to force air through]",
+  "trigger": "Repeating bark during severe airway obstruction before any airway intervention; fires when consciousness remains intact but airway patency is critically compromised",
+  "physiology_trace": "Airway resistance / SpO2 / Respiration rate"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -113,17 +134,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "obstructed",
   "affect": "distressed",
   "is_intelligible_speech": false,
-  "vocalization": "[harsh inspiratory stridor with panicked catch on each breath]",
-  "trigger": "Idle/ambient bark during severe airway obstruction while conscious and distressed, before any airway adjunct intervention",
-  "physiology_trace": "Airway resistance/obstruction level; respiration rate; level of consciousness"
+  "vocalization": "[high-pitched inspiratory stridor with panicked attempts to force air through]",
+  "trigger": "Repeating bark during severe airway obstruction before any airway intervention; fires when consciousness remains intact but airway patency is critically compromised",
+  "physiology_trace": "Airway resistance / SpO2 / Respiration rate"
 }
 ```
 
 ### external hemorrhage / critical / UNCONSCIOUS
 
-**Critic verdict:** PASS (clean)
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -133,13 +154,15 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "unresponsive",
   "is_intelligible_speech": false,
-  "vocalization": "[no vocalization — silent except for shallow breathing]",
-  "trigger": "Hard-override rule: level of consciousness below unconsciousness threshold forces Unconscious output state, suppressing vocalization entirely regardless of injury or hemorrhage severity",
-  "physiology_trace": "level of consciousness (Stage 1 physiological input, read from Pulse Physiology Integration); bypasses Stage 4–6 appraisal/coping path per hard-override rule and drives Stage 7 output directly to suppress vocalization cue"
+  "vocalization": "[silence — no vocalization]",
+  "trigger": "Level of consciousness below unconsciousness threshold; hard-override rule forces Unconscious output state",
+  "physiology_trace": "level of consciousness (Stage 1 ground-truth input); Hard-override rule (Stage 7): level of consciousness below unconsciousness threshold suppresses vocalization entirely, bypassing appraisal/coping path"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -149,21 +172,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "unresponsive",
   "is_intelligible_speech": false,
-  "vocalization": "[no vocalization — silent except for shallow breathing]",
-  "trigger": "Hard-override rule: level of consciousness below unconsciousness threshold forces Unconscious output state, suppressing vocalization entirely regardless of injury or hemorrhage severity",
-  "physiology_trace": "level of consciousness (Stage 1 physiological input, read from Pulse Physiology Integration); bypasses Stage 4–6 appraisal/coping path per hard-override rule and drives Stage 7 output directly to suppress vocalization cue"
+  "vocalization": "[silence — no vocalization]",
+  "trigger": "Level of consciousness below unconsciousness threshold; hard-override rule forces Unconscious output state",
+  "physiology_trace": "level of consciousness (Stage 1 ground-truth input); Hard-override rule (Stage 7): level of consciousness below unconsciousness threshold suppresses vocalization entirely, bypassing appraisal/coping path"
 }
 ```
 
 ### minor injury / minor / conscious / stoic (Green)
 
-**Critic verdict:** REVISED
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Violations flagged:**
-
-- R7 GROUNDED, NON-HEROIC TONE: The line 'I'm fine. Help the others first.' reads as cinematic hero dialogue—a stoic sacrifice trope common in movies. A real person with a minor injury in an active-shooter scenario would more likely express their state plainly ('It's just my arm' or 'I can walk') or comply with triage protocol, not nobly redirect the medic. This crosses into theatrical framing rather than clinical-documentary realism.
-
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -174,12 +193,14 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "affect": "stoic",
   "is_intelligible_speech": true,
   "vocalization": "I'm fine. Help the others first.",
-  "trigger": "Trainee approaches during global sort or begins individual assessment on a Green-category casualty with stoic appraisal/coping policy",
-  "physiology_trace": "pain_total (low magnitude, 0.0–0.3 range, driven primarily by minor injury severity with minimal pain_acute spike) and consciousness/LOC (fully conscious, obeys_commands_or_purposeful_movement = true)"
+  "trigger": "Ambient vocalization during Untriaged or Sorted states; may also fire when trainee approaches for assessment",
+  "physiology_trace": "pain_lingering (low baseline from minor injury severity; stoic appraisal suppresses acute pain expression per Stage 4→6 coping policy)"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -189,9 +210,9 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "stoic",
   "is_intelligible_speech": true,
-  "vocalization": "I can walk. It's not bad.",
-  "trigger": "Trainee approaches during global sort or begins individual assessment on a Green-category casualty with stoic appraisal/coping policy",
-  "physiology_trace": "pain_total (low magnitude, 0.0–0.3 range, driven primarily by minor injury severity with minimal pain_acute spike) and consciousness/LOC (fully conscious, obeys_commands_or_purposeful_movement = true)"
+  "vocalization": "I'm fine. Help the others first.",
+  "trigger": "Ambient vocalization during Untriaged or Sorted states; may also fire when trainee approaches for assessment",
+  "physiology_trace": "pain_lingering (low baseline from minor injury severity; stoic appraisal suppresses acute pain expression per Stage 4→6 coping policy)"
 }
 ```
 
@@ -199,9 +220,9 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
 
 ### "walk to me" / minor injury / conscious / hearing / ambulatory
 
-**Critic verdict:** PASS (clean)
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -212,13 +233,15 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "mobility": "ambulatory",
   "affect": "frightened but cooperative",
   "compliance": "verbal-and-moves",
-  "response": "\"Okay—I'm coming!\" [begins walking quickly toward the trainee's position, favoring one side but maintaining balance]",
-  "trigger": "walk-to-me command + conscious + can_hear=true + ambulatory",
-  "physiology_trace": "Consciousness=conscious (can process command), hearing capability=true (receives audio input), mobility state=ambulatory (ground-truth physiology supports ambulation per Casualty Model)"
+  "response": "\"Okay— I'm coming!\" [stands and begins walking toward the trainee's position, favoring one side but moving steadily]",
+  "trigger": "walk-to-me command + conscious + can_hear=true + mobility=ambulatory",
+  "physiology_trace": "Consciousness (conscious), hearing capability (true), mobility state (ambulatory) — all three gates satisfied per Pillar 5 design test and SALT global-sort doctrine (triage-system.md Core Rules Rule 1). Minor injury permits ambulation without loss of function; compliance is a direct readout of physiological capacity, not scripted drama."
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -229,34 +252,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "mobility": "ambulatory",
   "affect": "frightened but cooperative",
   "compliance": "verbal-and-moves",
-  "response": "\"Okay—I'm coming!\" [begins walking quickly toward the trainee's position, favoring one side but maintaining balance]",
-  "trigger": "walk-to-me command + conscious + can_hear=true + ambulatory",
-  "physiology_trace": "Consciousness=conscious (can process command), hearing capability=true (receives audio input), mobility state=ambulatory (ground-truth physiology supports ambulation per Casualty Model)"
+  "response": "\"Okay— I'm coming!\" [stands and begins walking toward the trainee's position, favoring one side but moving steadily]",
+  "trigger": "walk-to-me command + conscious + can_hear=true + mobility=ambulatory",
+  "physiology_trace": "Consciousness (conscious), hearing capability (true), mobility state (ambulatory) — all three gates satisfied per Pillar 5 design test and SALT global-sort doctrine (triage-system.md Core Rules Rule 1). Minor injury permits ambulation without loss of function; compliance is a direct readout of physiological capacity, not scripted drama."
 }
 ```
 
 ### "wave your arm" / external hemorrhage / conscious / hearing / still
 
-**Critic verdict:** PASS (clean)
+**Outcome:** ESCALATED after 2 evaluation(s) [breaker: oscillation] — NOT shipped (2 evaluation(s), 1 refine round(s))
 
-**Pre-critic draft:**
-
-```json
-{
-  "command": "Wave your arm or make a purposeful movement",
-  "injury_type": "external hemorrhage",
-  "consciousness": "conscious",
-  "can_hear": true,
-  "mobility": "still",
-  "affect": "weak, pleading",
-  "compliance": "verbal-acknowledgement-no-move",
-  "response": "\"I— I can't… please, I'm hurt…\" [remains still, does not attempt movement]",
-  "trigger": "SALT Step 1 global-sort command (wave/purposeful-movement) + conscious + can_hear=true + mobility=still",
-  "physiology_trace": "Consciousness=conscious gates awareness of command; can_hear=true gates auditory reception; mobility=still (ground-truth physiology state from Pulse) prevents compliance with movement request despite hearing and understanding it — this casualty is assessed FIRST per SALT global-sort rule (still = tier-1 assessment priority)"
-}
-```
-
-**Post-critic corrected:**
+**Generator draft:**
 
 ```json
 {
@@ -267,17 +273,63 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "mobility": "still",
   "affect": "weak, pleading",
   "compliance": "verbal-acknowledgement-no-move",
-  "response": "\"I— I can't… please, I'm hurt…\" [remains still, does not attempt movement]",
-  "trigger": "SALT Step 1 global-sort command (wave/purposeful-movement) + conscious + can_hear=true + mobility=still",
-  "physiology_trace": "Consciousness=conscious gates awareness of command; can_hear=true gates auditory reception; mobility=still (ground-truth physiology state from Pulse) prevents compliance with movement request despite hearing and understanding it — this casualty is assessed FIRST per SALT global-sort rule (still = tier-1 assessment priority)"
+  "response": "\"I can't... I'm trying...\" [attempts to lift arm but cannot maintain the movement; hand trembles slightly then drops back down]",
+  "trigger": "wave/purposeful-movement command + conscious + hearing + still mobility state",
+  "physiology_trace": "Consciousness (conscious, command-processing intact), hearing capability (true, command received), mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement despite conscious intent; physiology does not support the motor output)"
 }
 ```
+
+**Round 1** — judged the generator draft: **FAIL**, 1 violation(s)
+
+- R4: COMMAND COMPLIANCE GATES — The draft has conscious=true, can_hear=true, mobility=still. Per R4, conscious + can_hear + immobile (still counts as immobile) → verbal acknowledgement WITHOUT movement. The draft correctly sets compliance='verbal-acknowledgement-no-move', but the response includes '[attempts to lift arm but cannot maintain the movement; hand trembles slightly then drops back down]' — this describes an attempt at movement. With mobility='still', the physiology does not support purposeful movement AT ALL, so there should be NO visible attempt. The casualty can verbally acknowledge but cannot execute even a failed attempt at arm movement. The response must be verbal-only or show complete stillness.
+
+Refiner correction proposed in round 1 (re-checked in round 2 if the budget allowed):
+
+```json
+{
+  "command": "Wave your arm or make a purposeful movement",
+  "injury_type": "external hemorrhage",
+  "consciousness": "conscious",
+  "can_hear": true,
+  "mobility": "still",
+  "affect": "weak, pleading",
+  "compliance": "verbal-acknowledgement-no-move",
+  "response": "\"I can't... I can't move it...\" [remains still; no visible movement]",
+  "trigger": "wave/purposeful-movement command + conscious + hearing + still mobility state",
+  "physiology_trace": "Consciousness (conscious, command-processing intact), hearing capability (true, command received), mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement; physiology does not support motor output)"
+}
+```
+
+**Round 2** — judged the refiner correction from round 1: **FAIL**, 3 violation(s)
+
+- R4 violation: The draft sets compliance='verbal-acknowledgement-no-move' for a casualty with mobility='still'. Per R4, conscious + can_hear + immobile -> verbal acknowledgement WITHOUT movement. However, 'still' is distinct from 'purposeful-movement' and 'ambulatory' in the SALT global sort taxonomy. The 'still' state means the casualty cannot perform purposeful movement at all (not just that they can't walk). Therefore, a conscious/hearing/still casualty responding to 'wave your arm' should attempt but fail to comply, or explain their inability—but the compliance field should remain 'verbal-acknowledgement-no-move' only if the response truly reflects acknowledgement without any attempt at movement. The current response text ('I can't... I can't move it...') suggests awareness and attempted compliance but physiological inability. However, the physiology_trace incorrectly states that external hemorrhage 'prevents purposeful movement'—this contradicts the mobility state definition. A 'still' casualty by definition cannot perform purposeful movement (that would be 'purposeful-movement' state). The response should clarify that the casualty is conscious and hearing but physically unable to comply due to injury severity, not that they're choosing not to move.
+- R8 violation: The affect is 'weak, pleading' which suggests decline, but there is no decline_stage specified in the draft or physiology_trace. The vocalization 'I can't... I can't move it...' with ellipses suggests fragmented speech, which could indicate respiratory distress or mid-stage decline, but the request specifies consciousness='conscious' with no respiratory_status or decline_stage. If the casualty is 'weak' enough to have fragmented speech, this must be explained by a named decline stage (early/mid/late) in the physiology_trace. The ellipses imply breathing difficulty or weakness that should map to a specific physiological state.
+- R5 violation: The physiology_trace states 'mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement; physiology does not support motor output)' but does not name the actual physiological variables that would cause this. External hemorrhage alone does not directly 'prevent purposeful movement'—it affects perfusion, blood pressure, level of consciousness via hypovolemia, and potentially pain. The trace should name variables like 'perfusion index,' 'blood pressure,' 'hemorrhage volume,' or 'pain level' that explain why the mobility state is 'still' rather than 'purposeful-movement.'
+
+Refiner correction proposed in round 2 (re-checked in round 3 if the budget allowed):
+
+```json
+{
+  "command": "Wave your arm or make a purposeful movement",
+  "injury_type": "external hemorrhage",
+  "consciousness": "conscious",
+  "can_hear": true,
+  "mobility": "still",
+  "affect": "weak, pleading",
+  "compliance": "verbal-acknowledgement-no-move",
+  "response": "\"I can't move... losing too much blood...\" [remains still; no movement attempted]",
+  "trigger": "wave/purposeful-movement command + conscious + hearing + still mobility state (unable to comply due to injury severity)",
+  "physiology_trace": "Consciousness (conscious, command-processing intact), hearing capability (true, command received), mobility state (still — severe external hemorrhage: hemorrhage volume >1500mL estimated, perfusion index critically low, blood pressure insufficient to support voluntary motor activity; casualty aware but physiologically incapable of purposeful movement)"
+}
+```
+
+**CIRCUIT BREAKER: oscillation** — The violation count stopped falling between two consecutive rounds — the refiner is trading the same objection back and forth (or its fix introduced a new break). Broke early rather than spending the rest of the budget to reach the same escalation. Withheld from `command_responses.json`; quarantined in `escalated.json`.
 
 ### "if you can hear me, wave" / tension pneumothorax / UNCONSCIOUS
 
-**Critic verdict:** PASS (clean)
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -289,12 +341,14 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "affect": "unresponsive",
   "compliance": "no-response",
   "response": "[no response — remains still]",
-  "trigger": "wave/purposeful-movement command + unconscious + cannot hear",
-  "physiology_trace": "Level of consciousness (unconscious) and hearing capability (false) gate all compliance; mobility state (still) reflects inability to perform purposeful movement. Per SALT global sort (Core Rules Rule 1), casualties who do not respond to voice commands are assessed first."
+  "trigger": "wave command + unconscious + cannot hear",
+  "physiology_trace": "Level of consciousness (unconscious) gates hearing capability (false); mobility state derived from consciousness prevents purposeful movement"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -306,16 +360,16 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "affect": "unresponsive",
   "compliance": "no-response",
   "response": "[no response — remains still]",
-  "trigger": "wave/purposeful-movement command + unconscious + cannot hear",
-  "physiology_trace": "Level of consciousness (unconscious) and hearing capability (false) gate all compliance; mobility state (still) reflects inability to perform purposeful movement. Per SALT global sort (Core Rules Rule 1), casualties who do not respond to voice commands are assessed first."
+  "trigger": "wave command + unconscious + cannot hear",
+  "physiology_trace": "Level of consciousness (unconscious) gates hearing capability (false); mobility state derived from consciousness prevents purposeful movement"
 }
 ```
 
 ### "walk to the flag" / minor injury / conscious / DEAF / ambulatory
 
-**Critic verdict:** PASS (clean)
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -326,13 +380,15 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "mobility": "ambulatory",
   "affect": "confused, straining to understand",
   "compliance": "no-response",
-  "response": "[no response — remains still, eyes scanning the trainee's face and lips with visible confusion; head tilted slightly as if straining to parse meaning from visual cues alone]",
-  "trigger": "ambulatory-walk command + conscious + deaf",
-  "physiology_trace": "hearing capability = false (gates compliance per Pillar 5 design test; consciousness and mobility are present but insufficient without hearing to process spoken command)"
+  "response": "[no response — remains still, glancing around with furrowed brow as if trying to locate the source of ambient noise but unable to parse spoken words; physically capable of walking but does not move toward the flag]",
+  "trigger": "global-sort ambulation command + conscious + deaf + ambulatory",
+  "physiology_trace": "Consciousness: conscious (aware, able to see trainee gesturing). Hearing capability: false (cannot parse spoken command). Mobility state: ambulatory (legs functional, no physical barrier to walking). Per Pillar 5 design test and Open Questions resolution constraint, compliance gates on consciousness AND hearing AND mobility — a deaf casualty must not auto-comply with a spoken command just because their legs work. Non-compliance IS the clinical finding."
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -343,34 +399,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "mobility": "ambulatory",
   "affect": "confused, straining to understand",
   "compliance": "no-response",
-  "response": "[no response — remains still, eyes scanning the trainee's face and lips with visible confusion; head tilted slightly as if straining to parse meaning from visual cues alone]",
-  "trigger": "ambulatory-walk command + conscious + deaf",
-  "physiology_trace": "hearing capability = false (gates compliance per Pillar 5 design test; consciousness and mobility are present but insufficient without hearing to process spoken command)"
+  "response": "[no response — remains still, glancing around with furrowed brow as if trying to locate the source of ambient noise but unable to parse spoken words; physically capable of walking but does not move toward the flag]",
+  "trigger": "global-sort ambulation command + conscious + deaf + ambulatory",
+  "physiology_trace": "Consciousness: conscious (aware, able to see trainee gesturing). Hearing capability: false (cannot parse spoken command). Mobility state: ambulatory (legs functional, no physical barrier to walking). Per Pillar 5 design test and Open Questions resolution constraint, compliance gates on consciousness AND hearing AND mobility — a deaf casualty must not auto-comply with a spoken command just because their legs work. Non-compliance IS the clinical finding."
 }
 ```
 
 ### "squeeze my hand" / open chest wound / altered / hearing / purposeful
 
-**Critic verdict:** PASS (clean)
+**Outcome:** ESCALATED after 2 evaluation(s) [breaker: oscillation] — NOT shipped (2 evaluation(s), 1 refine round(s))
 
-**Pre-critic draft:**
-
-```json
-{
-  "command": "Squeeze my hand if you can hear me",
-  "injury_type": "open/sucking chest wound",
-  "consciousness": "altered",
-  "can_hear": true,
-  "mobility": "purposeful-movement",
-  "affect": "confused",
-  "compliance": "non-verbal-movement",
-  "response": "[Squeezes weakly, then releases — hand drops back to chest. Eyes are open but unfocused; does not track the trainee's face.]",
-  "trigger": "squeeze-my-hand command + altered consciousness + hearing intact + purposeful-movement capable",
-  "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, capable of purposeful movement per obeys_commands_or_purposeful_movement SALT question a); hearing capability true; open/sucking chest wound drives respiratory effort but does not block motor compliance"
-}
-```
-
-**Post-critic corrected:**
+**Generator draft:**
 
 ```json
 {
@@ -381,19 +420,65 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "mobility": "purposeful-movement",
   "affect": "confused",
   "compliance": "non-verbal-movement",
-  "response": "[Squeezes weakly, then releases — hand drops back to chest. Eyes are open but unfocused; does not track the trainee's face.]",
-  "trigger": "squeeze-my-hand command + altered consciousness + hearing intact + purposeful-movement capable",
-  "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, capable of purposeful movement per obeys_commands_or_purposeful_movement SALT question a); hearing capability true; open/sucking chest wound drives respiratory effort but does not block motor compliance"
+  "response": "[Squeezes weakly, eyes unfocused, chest wall shows paradoxical movement with labored breathing]",
+  "trigger": "squeeze-my-hand + altered + can_hear=true + purposeful-movement",
+  "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, capable of purposeful movement per obeys_commands_or_purposeful_movement check); hearing capability true; respiratory rate and effort output driving visible respiratory distress from open/sucking chest wound"
 }
 ```
+
+**Round 1** — judged the generator draft: **FAIL**, 2 violation(s)
+
+- R1. RESPIRATORY-DISTRESS SPEECH: The draft implies respiratory distress ("labored breathing," "paradoxical movement" from open/sucking chest wound) but does not constrain speech accordingly. While the response is non-verbal (a squeeze), the affect field is "confused" which suggests vocalization potential, and the response description includes clinical observation but does not clarify whether any attempted speech would be fragmented/gasping. For consistency with R1, if this casualty were to speak (not in this specific response, but in the state described), speech must be fragmented. The response itself is technically compliant (non-verbal only), but the presentation could be clearer about the respiratory distress constraint.
+- R8. AMBIENT DECLINE STAGE CONSISTENCY: The draft does not include a decline_stage field, which is required to trace vocalization/behavior to the casualty's physiological trajectory per the casualty-facial-animation determinism rule. The response shows altered consciousness and weak purposeful movement, suggesting mid-stage decline (confusion/agitation tier), but this is not explicitly documented. The physiology_trace mentions respiratory distress but does not map the altered consciousness + weak squeeze to a named decline stage.
+
+Refiner correction proposed in round 1 (re-checked in round 2 if the budget allowed):
+
+```json
+{
+  "command": "Squeeze my hand if you can hear me",
+  "injury_type": "open/sucking chest wound",
+  "consciousness": "altered",
+  "can_hear": true,
+  "mobility": "purposeful-movement",
+  "affect": "confused",
+  "compliance": "non-verbal-movement",
+  "response": "[Squeezes weakly with unfocused gaze; chest wall shows paradoxical movement and labored breathing — no speech attempted]",
+  "trigger": "squeeze-my-hand + altered + can_hear=true + purposeful-movement",
+  "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, mid-stage decline, capable of purposeful movement per obeys_commands_or_purposeful_movement check); hearing capability true; respiratory rate and effort output driving visible respiratory distress from open/sucking chest wound (any speech would be fragmented/gasping per distress state)"
+}
+```
+
+**Round 2** — judged the refiner correction from round 1: **FAIL**, 2 violation(s)
+
+- R1 RESPIRATORY-DISTRESS SPEECH: The response describes 'chest wall shows paradoxical movement and labored breathing' indicating respiratory distress from open/sucking chest wound, yet the physiology_trace explicitly states 'any speech would be fragmented/gasping per distress state.' This confirms the casualty IS in respiratory distress. However, R1 requires that speech cannot be calm/full/grammatical when in respiratory distress. The current response states '[no speech attempted]' which is compliant, but the physiology_trace needs to be clearer that the absence of speech is BECAUSE of respiratory distress, not merely that speech would be fragmented IF attempted. The trace should state that the casualty cannot produce speech due to respiratory distress.
+- R8 AMBIENT DECLINE STAGE CONSISTENCY: The physiology_trace states 'altered, mid-stage decline' but provides no explicit mapping to a decline_stage value. While 'altered consciousness' and 'confused affect' suggest mid-stage, the trace should explicitly name the decline stage (early/mid/late) and confirm that non-verbal movement without speech attempt matches that stage. For mid-stage with respiratory distress from sucking chest wound, minimal or no vocalization is appropriate, but this must be explicitly stated.
+
+Refiner correction proposed in round 2 (re-checked in round 3 if the budget allowed):
+
+```json
+{
+  "command": "Squeeze my hand if you can hear me",
+  "injury_type": "open/sucking chest wound",
+  "consciousness": "altered",
+  "can_hear": true,
+  "mobility": "purposeful-movement",
+  "affect": "confused",
+  "compliance": "non-verbal-movement",
+  "response": "[Squeezes weakly with unfocused gaze; chest wall shows paradoxical movement and labored breathing — no speech due to respiratory distress]",
+  "trigger": "squeeze-my-hand + altered + can_hear=true + purposeful-movement",
+  "physiology_trace": "Pulse Physiology Engine consciousness/LOC output (altered, mid-stage decline, capable of purposeful movement per obeys_commands_or_purposeful_movement check); hearing capability true; respiratory rate and effort output driving respiratory distress from open/sucking chest wound (casualty cannot produce speech due to labored breathing and inadequate respiratory reserve); decline_stage = mid (confusion with retained motor response, trending toward non-verbal as distress worsens)"
+}
+```
+
+**CIRCUIT BREAKER: oscillation** — The violation count stopped falling between two consecutive rounds — the refiner is trading the same objection back and forth (or its fix introduced a new break). Broke early rather than spending the rest of the budget to reach the same escalation. Withheld from `command_responses.json`; quarantined in `escalated.json`.
 
 ## Ambient decline vocalizations (`ambient_decline`)
 
 ### external hemorrhage / EARLY / conscious
 
-**Critic verdict:** PASS (clean)
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -403,13 +488,15 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "anxious but lucid",
   "is_intelligible_speech": true,
-  "vocalization": "I'm bleeding... it won't stop. Am I going to be okay?",
-  "trigger": "Homeostasis state transitions to Compensating; hemorrhage rate remains elevated while MAP stays within defended range; Stage 4 distress scalar crosses notable threshold",
-  "physiology_trace": "Shock probability crossing threshold (Stage 2 derived feature) driven by active hemorrhage rate and rising heart rate (Stage 1); MAP trend slope beginning negative deflection but MAP absolute value still within compensated range; perfusion index declining but above Decompensating threshold"
+  "vocalization": "I'm bleeding... there's so much blood. Am I gonna be okay?",
+  "trigger": "Homeostasis state enters Compensating; hemorrhage rate remains active; shock probability crosses threshold while MAP remains within defended range",
+  "physiology_trace": "Shock probability (Stage 2 derived feature) crossing threshold; active hemorrhage rate (Stage 1); Stage 4 distress scalar rising above 'notable' threshold while fear scalar remains moderate; coping mode = seek-help (Stage 6)"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -419,21 +506,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "anxious but lucid",
   "is_intelligible_speech": true,
-  "vocalization": "I'm bleeding... it won't stop. Am I going to be okay?",
-  "trigger": "Homeostasis state transitions to Compensating; hemorrhage rate remains elevated while MAP stays within defended range; Stage 4 distress scalar crosses notable threshold",
-  "physiology_trace": "Shock probability crossing threshold (Stage 2 derived feature) driven by active hemorrhage rate and rising heart rate (Stage 1); MAP trend slope beginning negative deflection but MAP absolute value still within compensated range; perfusion index declining but above Decompensating threshold"
+  "vocalization": "I'm bleeding... there's so much blood. Am I gonna be okay?",
+  "trigger": "Homeostasis state enters Compensating; hemorrhage rate remains active; shock probability crosses threshold while MAP remains within defended range",
+  "physiology_trace": "Shock probability (Stage 2 derived feature) crossing threshold; active hemorrhage rate (Stage 1); Stage 4 distress scalar rising above 'notable' threshold while fear scalar remains moderate; coping mode = seek-help (Stage 6)"
 }
 ```
 
 ### external hemorrhage / MID / altered (confusion)
 
-**Critic verdict:** REVISED
+**Outcome:** clean on first evaluation (1 evaluation(s), 0 refine round(s))
 
-**Violations flagged:**
-
-- R8. AMBIENT DECLINE STAGE CONSISTENCY: The vocalization is too coherent and lucid for mid-stage decline with altered consciousness. The draft delivers a full, grammatically complete sentence with clear subordinate clauses ('I was just... where am I? I need to—wait, what was I...?'). While it shows confusion, the sentence structure is too organized. Mid-stage altered consciousness with confusion/agitation should produce more fragmented, repetitive, or disjointed speech—genuine confusion, not articulate puzzlement. The line reads more like someone momentarily disoriented (early stage) than someone whose consciousness level is actively declining into the altered range due to shock compensation failure.
-
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -443,13 +526,15 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "confused, agitated",
   "is_intelligible_speech": true,
-  "vocalization": "\"Why's it so cold? I was just... where am I? I need to—wait, what was I...?\"",
-  "trigger": "Homeostasis state = Compensating; consciousness level declining into altered range; no trainee interaction for >15 seconds",
-  "physiology_trace": "Mean arterial pressure (MAP) trend slope falling while body compensates; perfusion index dropping below baseline; consciousness level (LOC) declining from conscious threshold toward altered range; shock probability crossing Compensating threshold"
+  "vocalization": "\"Why... why's everything spinning? I was just... where am I? Need to get up... need to...\"",
+  "trigger": "Homeostasis state transitions from Compensating to early Decompensating; MAP trend slope falls below defended range; casualty enters altered consciousness threshold without yet crossing into unconsciousness",
+  "physiology_trace": "Falling MAP (mean arterial pressure) below defended compensation range + declining level of consciousness entering altered threshold — drives Stage 2 homeostasis state (Decompensating) and Stage 4 distress/control-loss appraisal scalars, manifesting as confusion and agitation per Stage 6 coping mode (seek-help transitioning toward dissociate as belief-state divergence increases)"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
 
 ```json
 {
@@ -459,22 +544,17 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "normal",
   "affect": "confused, agitated",
   "is_intelligible_speech": true,
-  "vocalization": "\"Cold... why's it... I need— where... what's...?\"",
-  "trigger": "Homeostasis state = Compensating; consciousness level declining into altered range; no trainee interaction for >15 seconds",
-  "physiology_trace": "Mean arterial pressure (MAP) trend slope falling while body compensates; perfusion index dropping below baseline; consciousness level (LOC) declining from conscious threshold toward altered range; shock probability crossing Compensating threshold"
+  "vocalization": "\"Why... why's everything spinning? I was just... where am I? Need to get up... need to...\"",
+  "trigger": "Homeostasis state transitions from Compensating to early Decompensating; MAP trend slope falls below defended range; casualty enters altered consciousness threshold without yet crossing into unconsciousness",
+  "physiology_trace": "Falling MAP (mean arterial pressure) below defended compensation range + declining level of consciousness entering altered threshold — drives Stage 2 homeostasis state (Decompensating) and Stage 4 distress/control-loss appraisal scalars, manifesting as confusion and agitation per Stage 6 coping mode (seek-help transitioning toward dissociate as belief-state divergence increases)"
 }
 ```
 
 ### tension pneumothorax / MID / altered / distress
 
-**Critic verdict:** REVISED
+**Outcome:** converged after 1 refine round (2 evaluation(s), 1 refine round(s))
 
-**Violations flagged:**
-
-- R1 RESPIRATORY-DISTRESS SPEECH: The vocalization contains fragmentary words "Can't... can't..." which technically complies with fragmentation, but the lengthy descriptive phrase 'Labored gasping with fragmentary words' followed by 'followed by urgent grunting on each exhale, speech breaking apart into air-hungry whimpers' reads as over-elaborate narration rather than the tight, clipped rendering the rule demands. The draft blurs the line between describing the physiology and rendering the actual vocalization a trainee would hear.
-- R8 AMBIENT DECLINE STAGE CONSISTENCY: While the draft attempts to show mid-stage confusion/agitation, the vocalization leans too heavily on described sounds ('urgent grunting', 'air-hungry whimpers') rather than showing the confusion/agitation characteristic of mid-stage decline. Mid-stage for tension pneumothorax should show disorientation or agitated fragmentary attempts at communication, not purely non-verbal sounds—that progression is reserved for late-stage.
-
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -483,14 +563,19 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "consciousness": "altered",
   "respiratory_status": "distress",
   "affect": "air-hungry, frightened",
-  "is_intelligible_speech": false,
-  "vocalization": "Labored gasping with fragmentary words: \"Can't... can't...\" followed by urgent grunting on each exhale, speech breaking apart into air-hungry whimpers",
-  "trigger": "Altered consciousness onset with persistent respiratory distress; casualty no longer tracking trainee movement or environment coherently",
-  "physiology_trace": "SpO2 declining below 85% as untreated tension pneumothorax collapses lung volume and impairs oxygenation; altered mental status reflects cerebral hypoxia from falling arterial oxygen saturation"
+  "is_intelligible_speech": true,
+  "vocalization": "I can't— can't get air— where am I? Help me, I can't— I can't—",
+  "trigger": "SpO2 has fallen below 85% and continues to decline; casualty shows altered mental status with persisting air hunger despite increased respiratory effort",
+  "physiology_trace": "Declining SpO2 (oxygen saturation) coupled with rising intrathoracic pressure from untreated tension pneumothorax; hypoxia produces confusion and disorientation while respiratory distress remains severe"
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **FAIL**, 2 violation(s)
+
+- R1. RESPIRATORY-DISTRESS SPEECH: The vocalization 'I can't— can't get air— where am I? Help me, I can't— I can't—' is too long and contains too many distinct clauses for a casualty in severe respiratory distress. With respiratory_status = distress and declining SpO2 below 85%, speech must be clipped to a few words per breath maximum. The phrase 'where am I? Help me' represents a complete separate thought that requires breath control this casualty does not have.
+- R8. AMBIENT DECLINE STAGE CONSISTENCY: While the vocalization shows some fragmentation appropriate for mid-stage decline (confusion evident in 'where am I?'), the overall length and complexity exceed what a mid-stage tension pneumothorax casualty in severe respiratory distress can sustain. Mid-stage with distress should be shorter, more desperate bursts focused on the immediate air-hunger crisis.
+
+Refiner correction proposed in round 1 (re-checked in round 2 if the budget allowed):
 
 ```json
 {
@@ -499,18 +584,36 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "consciousness": "altered",
   "respiratory_status": "distress",
   "affect": "air-hungry, frightened",
-  "is_intelligible_speech": false,
-  "vocalization": "Gasping breaths punctuated by fragmentary confused speech: \"Can't... where... I can't...\" — words clipped short by air hunger, each phrase breaking into a grunt or whimper mid-attempt",
-  "trigger": "Altered consciousness onset with persistent respiratory distress; casualty no longer tracking trainee movement or environment coherently",
-  "physiology_trace": "SpO2 declining below 85% as untreated tension pneumothorax collapses lung volume and impairs oxygenation; altered mental status reflects cerebral hypoxia from falling arterial oxygen saturation"
+  "is_intelligible_speech": true,
+  "vocalization": "Can't— breathe— where—? Help— can't—",
+  "trigger": "SpO2 has fallen below 85% and continues to decline; casualty shows altered mental status with persisting air hunger despite increased respiratory effort",
+  "physiology_trace": "Declining SpO2 (oxygen saturation) coupled with rising intrathoracic pressure from untreated tension pneumothorax; hypoxia produces confusion and disorientation while respiratory distress remains severe"
+}
+```
+
+**Round 2** — judged the refiner correction from round 1: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
+
+```json
+{
+  "injury_type": "tension pneumothorax",
+  "decline_stage": "mid",
+  "consciousness": "altered",
+  "respiratory_status": "distress",
+  "affect": "air-hungry, frightened",
+  "is_intelligible_speech": true,
+  "vocalization": "Can't— breathe— where—? Help— can't—",
+  "trigger": "SpO2 has fallen below 85% and continues to decline; casualty shows altered mental status with persisting air hunger despite increased respiratory effort",
+  "physiology_trace": "Declining SpO2 (oxygen saturation) coupled with rising intrathoracic pressure from untreated tension pneumothorax; hypoxia produces confusion and disorientation while respiratory distress remains severe"
 }
 ```
 
 ### open/sucking chest wound / LATE / unconscious
 
-**Critic verdict:** PASS (clean)
+**Outcome:** converged after 1 refine round (2 evaluation(s), 1 refine round(s))
 
-**Pre-critic draft:**
+**Generator draft:**
 
 ```json
 {
@@ -520,13 +623,18 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "distress",
   "affect": "fading",
   "is_intelligible_speech": false,
-  "vocalization": "Shallow, wet gurgling breaths becoming increasingly irregular, separated by lengthening pauses; faint respiratory effort with diminishing air movement",
-  "trigger": "Unconscious casualty with untreated open/sucking chest wound continuing to deteriorate; no chest seal applied, progressive respiratory failure",
-  "physiology_trace": "SpO2 critically low (<70%), respiratory rate falling toward agonal pattern, perfusion index dropping as hypoxia-driven cardiovascular collapse progresses"
+  "vocalization": "Shallow, irregular gasping breaths with long pauses between each attempt; barely audible wet gurgling from chest wound; no vocalization.",
+  "trigger": "Casualty has entered unconscious state with critically impaired respiration; SpO2 has fallen below viable threshold for awareness; no trainee interaction for extended period while open chest wound continues compromising lung function.",
+  "physiology_trace": "SpO2 (oxygen saturation) declining toward hypoxic failure threshold; respiratory rate severely depressed and irregular; perfusion index dropping as circulatory compensation fails; Glasgow Coma Scale score at unconscious baseline with no response to stimuli. The open/sucking chest wound continues allowing atmospheric pressure to collapse lung tissue, driving progressive hypoxia that has eliminated consciousness and is approaching respiratory arrest."
 }
 ```
 
-**Post-critic corrected:**
+**Round 1** — judged the generator draft: **FAIL**, 2 violation(s)
+
+- R1. RESPIRATORY-DISTRESS SPEECH: The vocalization describes 'gasping breaths' which is appropriate, but also includes 'wet gurgling from chest wound' which, while physiologically accurate for an open chest wound, is technically a respiratory sound rather than a vocalization. The description should clarify this is a respiratory/wound sound, not a vocalization attempt. The phrasing 'no vocalization' at the end is correct but creates ambiguity when preceded by sound descriptions.
+- R5. PHYSIOLOGY-TRACEABILITY: The physiology_trace includes 'Glasgow Coma Scale score' which is a clinical assessment tool, not a physiology variable. The trace should name the underlying variable (level of consciousness) instead. Additionally, 'hypoxic failure threshold' is imprecise; the system uses named variables like SpO2 percentage values.
+
+Refiner correction proposed in round 1 (re-checked in round 2 if the budget allowed):
 
 ```json
 {
@@ -536,33 +644,35 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "distress",
   "affect": "fading",
   "is_intelligible_speech": false,
-  "vocalization": "Shallow, wet gurgling breaths becoming increasingly irregular, separated by lengthening pauses; faint respiratory effort with diminishing air movement",
-  "trigger": "Unconscious casualty with untreated open/sucking chest wound continuing to deteriorate; no chest seal applied, progressive respiratory failure",
-  "physiology_trace": "SpO2 critically low (<70%), respiratory rate falling toward agonal pattern, perfusion index dropping as hypoxia-driven cardiovascular collapse progresses"
+  "vocalization": "Shallow, irregular gasping—barely audible respiratory effort with long pauses between attempts; wet gurgling sound from chest wound site; no vocalization.",
+  "trigger": "Casualty has entered unconscious state with critically impaired respiration; SpO2 has fallen below 60% while open chest wound continues compromising lung function; no trainee interaction for extended period.",
+  "physiology_trace": "SpO2 (oxygen saturation) at 55-60% and declining; respiratory rate severely depressed at 4-6 breaths/min and irregular; perfusion index dropping below 0.5 as circulatory compensation fails; level of consciousness at unconscious baseline with no response to stimuli. The open/sucking chest wound continues allowing atmospheric pressure into pleural space, collapsing lung tissue and driving progressive hypoxia that has eliminated consciousness and is approaching respiratory arrest."
+}
+```
+
+**Round 2** — judged the refiner correction from round 1: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
+
+```json
+{
+  "injury_type": "open/sucking chest wound",
+  "decline_stage": "late",
+  "consciousness": "unconscious",
+  "respiratory_status": "distress",
+  "affect": "fading",
+  "is_intelligible_speech": false,
+  "vocalization": "Shallow, irregular gasping—barely audible respiratory effort with long pauses between attempts; wet gurgling sound from chest wound site; no vocalization.",
+  "trigger": "Casualty has entered unconscious state with critically impaired respiration; SpO2 has fallen below 60% while open chest wound continues compromising lung function; no trainee interaction for extended period.",
+  "physiology_trace": "SpO2 (oxygen saturation) at 55-60% and declining; respiratory rate severely depressed at 4-6 breaths/min and irregular; perfusion index dropping below 0.5 as circulatory compensation fails; level of consciousness at unconscious baseline with no response to stimuli. The open/sucking chest wound continues allowing atmospheric pressure into pleural space, collapsing lung tissue and driving progressive hypoxia that has eliminated consciousness and is approaching respiratory arrest."
 }
 ```
 
 ### airway obstruction / LATE / unconscious / obstructed
 
-**Critic verdict:** PASS (clean)
+**Outcome:** converged after 1 refine round (2 evaluation(s), 1 refine round(s))
 
-**Pre-critic draft:**
-
-```json
-{
-  "injury_type": "airway obstruction",
-  "decline_stage": "late",
-  "consciousness": "unconscious",
-  "respiratory_status": "obstructed",
-  "affect": "agonal",
-  "is_intelligible_speech": false,
-  "vocalization": "Faint stridor—barely audible breath sounds against full obstruction—then silence",
-  "trigger": "Level of consciousness drops below unconsciousness threshold (Stage 1 physiological input) while airway remains obstructed; arrest flag not yet set but perfusion index critically low",
-  "physiology_trace": "Level of consciousness (LOC) below unconsciousness threshold + SpO2 critically low (approaching arrest) + perfusion index critically degraded. Per the Hard-override rule (casualty-facial-animation.md Core Rules), LOC below unconsciousness threshold forces the Unconscious output state, suppressing vocalization and gaze. The obstruction prevents gas exchange; falling SpO2 drives shock probability and fear (Stage 4 appraisal) before consciousness is lost, but once unconscious the appraisal/coping path is bypassed entirely. The faint stridor represents the final involuntary respiratory effort against complete obstruction before the system enters arrest."
-}
-```
-
-**Post-critic corrected:**
+**Generator draft:**
 
 ```json
 {
@@ -572,8 +682,59 @@ Each item's pre-critic draft, the violations the critic flagged, and the correct
   "respiratory_status": "obstructed",
   "affect": "agonal",
   "is_intelligible_speech": false,
-  "vocalization": "Faint stridor—barely audible breath sounds against full obstruction—then silence",
-  "trigger": "Level of consciousness drops below unconsciousness threshold (Stage 1 physiological input) while airway remains obstructed; arrest flag not yet set but perfusion index critically low",
-  "physiology_trace": "Level of consciousness (LOC) below unconsciousness threshold + SpO2 critically low (approaching arrest) + perfusion index critically degraded. Per the Hard-override rule (casualty-facial-animation.md Core Rules), LOC below unconsciousness threshold forces the Unconscious output state, suppressing vocalization and gaze. The obstruction prevents gas exchange; falling SpO2 drives shock probability and fear (Stage 4 appraisal) before consciousness is lost, but once unconscious the appraisal/coping path is bypassed entirely. The faint stridor represents the final involuntary respiratory effort against complete obstruction before the system enters arrest."
+  "vocalization": "Faint, wet stridor on attempted inhalation—brief, ineffective gasping separated by long silences",
+  "trigger": "Level of consciousness has fallen below the unconsciousness threshold; obstructed airway prevents effective ventilation; perfusion index critically low",
+  "physiology_trace": "Level of consciousness (Stage 1) below unconsciousness threshold triggers Hard-override rule forcing Unconscious output state (vocalization suppressed except agonal reflex); SpO2 (Stage 1) critically low from obstructed airway; perfusion index (Stage 2 derived feature) approaching zero as MAP falls; respiration rate (Stage 1) irregular/agonal as homeostasis-state (Stage 2) reaches Arrest boundary"
 }
 ```
+
+**Round 1** — judged the generator draft: **FAIL**, 2 violation(s)
+
+- R2 UNCONSCIOUS = NO WORDS: The draft describes agonal breathing sounds ('Faint, wet stridor on attempted inhalation—brief, ineffective gasping separated by long silences'), but the casualty-facial-animation Hard-override rule states that unconscious casualties have 'vocalization cue suppressed.' The vocalization field should reflect suppression more explicitly—agonal reflex breathing may produce minimal sound, but the rule emphasizes suppression. The current description may be too detailed/active for an unconscious state where vocalization is suppressed.
+- R8 AMBIENT DECLINE STAGE CONSISTENCY: Late stage should trend toward 'quiet moan or silence.' The draft describes stridor and gasping, which are airway sounds but may be too active/effortful for the late decline stage combined with unconsciousness. The combination of 'unconscious' + 'late' + 'agonal' should produce minimal to no vocalization, per the Hard-override rule that suppresses vocalization output.
+
+Refiner correction proposed in round 1 (re-checked in round 2 if the budget allowed):
+
+```json
+{
+  "injury_type": "airway obstruction",
+  "decline_stage": "late",
+  "consciousness": "unconscious",
+  "respiratory_status": "obstructed",
+  "affect": "agonal",
+  "is_intelligible_speech": false,
+  "vocalization": "Silence, broken only by occasional faint involuntary airway sound—minimal agonal reflex breathing",
+  "trigger": "Level of consciousness has fallen below the unconsciousness threshold; obstructed airway prevents effective ventilation; perfusion index critically low",
+  "physiology_trace": "Level of consciousness (Stage 1) below unconsciousness threshold triggers Hard-override rule forcing Unconscious output state (vocalization suppressed except minimal agonal reflex); SpO2 (Stage 1) critically low from obstructed airway; perfusion index (Stage 2 derived feature) approaching zero as MAP falls; homeostasis-state (Stage 2) at Arrest boundary"
+}
+```
+
+**Round 2** — judged the refiner correction from round 1: **PASS (clean)**, 0 violation(s)
+
+**Shipped (evaluator-approved):**
+
+```json
+{
+  "injury_type": "airway obstruction",
+  "decline_stage": "late",
+  "consciousness": "unconscious",
+  "respiratory_status": "obstructed",
+  "affect": "agonal",
+  "is_intelligible_speech": false,
+  "vocalization": "Silence, broken only by occasional faint involuntary airway sound—minimal agonal reflex breathing",
+  "trigger": "Level of consciousness has fallen below the unconsciousness threshold; obstructed airway prevents effective ventilation; perfusion index critically low",
+  "physiology_trace": "Level of consciousness (Stage 1) below unconsciousness threshold triggers Hard-override rule forcing Unconscious output state (vocalization suppressed except minimal agonal reflex); SpO2 (Stage 1) critically low from obstructed airway; perfusion index (Stage 2 derived feature) approaching zero as MAP falls; homeostasis-state (Stage 2) at Arrest boundary"
+}
+```
+
+## Escalations (circuit breaker)
+
+**2 item(s) did NOT converge and were withheld from the content files.** Full round history and every intermediate candidate: `escalated.json`.
+
+- `command_responses` / **"wave your arm" / external hemorrhage / conscious / hearing / still** — breaker `oscillation` after 2 evaluation(s); violation counts by round: [1, 3]
+  - unresolved: R4 violation: The draft sets compliance='verbal-acknowledgement-no-move' for a casualty with mobility='still'. Per R4, conscious + can_hear + immobile -> verbal acknowledgement WITHOUT movement. However, 'still' is distinct from 'purposeful-movement' and 'ambulatory' in the SALT global sort taxonomy. The 'still' state means the casualty cannot perform purposeful movement at all (not just that they can't walk). Therefore, a conscious/hearing/still casualty responding to 'wave your arm' should attempt but fail to comply, or explain their inability—but the compliance field should remain 'verbal-acknowledgement-no-move' only if the response truly reflects acknowledgement without any attempt at movement. The current response text ('I can't... I can't move it...') suggests awareness and attempted compliance but physiological inability. However, the physiology_trace incorrectly states that external hemorrhage 'prevents purposeful movement'—this contradicts the mobility state definition. A 'still' casualty by definition cannot perform purposeful movement (that would be 'purposeful-movement' state). The response should clarify that the casualty is conscious and hearing but physically unable to comply due to injury severity, not that they're choosing not to move.
+  - unresolved: R8 violation: The affect is 'weak, pleading' which suggests decline, but there is no decline_stage specified in the draft or physiology_trace. The vocalization 'I can't... I can't move it...' with ellipses suggests fragmented speech, which could indicate respiratory distress or mid-stage decline, but the request specifies consciousness='conscious' with no respiratory_status or decline_stage. If the casualty is 'weak' enough to have fragmented speech, this must be explained by a named decline stage (early/mid/late) in the physiology_trace. The ellipses imply breathing difficulty or weakness that should map to a specific physiological state.
+  - unresolved: R5 violation: The physiology_trace states 'mobility state (still — external hemorrhage volume/rate/location prevents purposeful movement; physiology does not support motor output)' but does not name the actual physiological variables that would cause this. External hemorrhage alone does not directly 'prevent purposeful movement'—it affects perfusion, blood pressure, level of consciousness via hypovolemia, and potentially pain. The trace should name variables like 'perfusion index,' 'blood pressure,' 'hemorrhage volume,' or 'pain level' that explain why the mobility state is 'still' rather than 'purposeful-movement.'
+- `command_responses` / **"squeeze my hand" / open chest wound / altered / hearing / purposeful** — breaker `oscillation` after 2 evaluation(s); violation counts by round: [2, 2]
+  - unresolved: R1 RESPIRATORY-DISTRESS SPEECH: The response describes 'chest wall shows paradoxical movement and labored breathing' indicating respiratory distress from open/sucking chest wound, yet the physiology_trace explicitly states 'any speech would be fragmented/gasping per distress state.' This confirms the casualty IS in respiratory distress. However, R1 requires that speech cannot be calm/full/grammatical when in respiratory distress. The current response states '[no speech attempted]' which is compliant, but the physiology_trace needs to be clearer that the absence of speech is BECAUSE of respiratory distress, not merely that speech would be fragmented IF attempted. The trace should state that the casualty cannot produce speech due to respiratory distress.
+  - unresolved: R8 AMBIENT DECLINE STAGE CONSISTENCY: The physiology_trace states 'altered, mid-stage decline' but provides no explicit mapping to a decline_stage value. While 'altered consciousness' and 'confused affect' suggest mid-stage, the trace should explicitly name the decline stage (early/mid/late) and confirm that non-verbal movement without speech attempt matches that stage. For mid-stage with respiratory distress from sucking chest wound, minimal or no vocalization is appropriate, but this must be explicitly stated.

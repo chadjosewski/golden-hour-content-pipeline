@@ -10,8 +10,8 @@
       "respiratory_status": "normal",
       "affect": "fearful",
       "is_intelligible_speech": true,
-      "vocalization": "Oh God—there's so much blood—please, I need help!",
-      "trigger": "Hemorrhage rate crosses severe threshold while casualty remains conscious with normal respiratory function; fear appraisal active",
+      "vocalization": "I'm bleeding—please, I'm bleeding so much!",
+      "trigger": "Pain spike from severe uncontrolled hemorrhage crosses threshold while casualty remains conscious",
       "physiology_trace": "hemorrhage rate"
     },
     {
@@ -21,9 +21,9 @@
       "respiratory_status": "distress",
       "affect": "panicked",
       "is_intelligible_speech": true,
-      "vocalization": "I can't—I can't breathe!",
-      "trigger": "Repeating bark during critical tension pneumothorax with respiratory distress, before needle decompression intervention",
-      "physiology_trace": "Respiration rate, SpO2, intrathoracic pressure (tension pneumothorax pathology modeled by Pulse)"
+      "vocalization": "I can't— can't breathe— help me—!",
+      "trigger": "Repeating pain/plea bark during active tension pneumothorax with critical severity and respiratory distress, before needle decompression intervention",
+      "physiology_trace": "Respiration rate, SpO2, and cardiac output (tension pneumothorax compresses venous return and impairs gas exchange)"
     },
     {
       "injury_type": "airway obstruction",
@@ -32,9 +32,9 @@
       "respiratory_status": "obstructed",
       "affect": "distressed",
       "is_intelligible_speech": false,
-      "vocalization": "[harsh inspiratory stridor with panicked catch on each breath]",
-      "trigger": "Idle/ambient bark during severe airway obstruction while conscious and distressed, before any airway adjunct intervention",
-      "physiology_trace": "Airway resistance/obstruction level; respiration rate; level of consciousness"
+      "vocalization": "[high-pitched inspiratory stridor with panicked attempts to force air through]",
+      "trigger": "Repeating bark during severe airway obstruction before any airway intervention; fires when consciousness remains intact but airway patency is critically compromised",
+      "physiology_trace": "Airway resistance / SpO2 / Respiration rate"
     },
     {
       "injury_type": "external hemorrhage",
@@ -43,9 +43,9 @@
       "respiratory_status": "normal",
       "affect": "unresponsive",
       "is_intelligible_speech": false,
-      "vocalization": "[no vocalization — silent except for shallow breathing]",
-      "trigger": "Hard-override rule: level of consciousness below unconsciousness threshold forces Unconscious output state, suppressing vocalization entirely regardless of injury or hemorrhage severity",
-      "physiology_trace": "level of consciousness (Stage 1 physiological input, read from Pulse Physiology Integration); bypasses Stage 4–6 appraisal/coping path per hard-override rule and drives Stage 7 output directly to suppress vocalization cue"
+      "vocalization": "[silence — no vocalization]",
+      "trigger": "Level of consciousness below unconsciousness threshold; hard-override rule forces Unconscious output state",
+      "physiology_trace": "level of consciousness (Stage 1 ground-truth input); Hard-override rule (Stage 7): level of consciousness below unconsciousness threshold suppresses vocalization entirely, bypassing appraisal/coping path"
     },
     {
       "injury_type": "minor injury",
@@ -54,9 +54,9 @@
       "respiratory_status": "normal",
       "affect": "stoic",
       "is_intelligible_speech": true,
-      "vocalization": "I can walk. It's not bad.",
-      "trigger": "Trainee approaches during global sort or begins individual assessment on a Green-category casualty with stoic appraisal/coping policy",
-      "physiology_trace": "pain_total (low magnitude, 0.0–0.3 range, driven primarily by minor injury severity with minimal pain_acute spike) and consciousness/LOC (fully conscious, obeys_commands_or_purposeful_movement = true)"
+      "vocalization": "I'm fine. Help the others first.",
+      "trigger": "Ambient vocalization during Untriaged or Sorted states; may also fire when trainee approaches for assessment",
+      "physiology_trace": "pain_lingering (low baseline from minor injury severity; stoic appraisal suppresses acute pain expression per Stage 4→6 coping policy)"
     }
   ]
 }
