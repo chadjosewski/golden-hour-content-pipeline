@@ -1,28 +1,138 @@
-# Golden Hour — Dynamic Content Pipeline (RAG)
+# Golden Hour — GER Content Pipeline (Generator → Evaluator → Refiner)
 
-This repo is my submission for **Assignment #4 (Dynamic Content Pipeline)** in
-ELVTR's *Multi-Agent AI for Game Development* course. It generates
-game-specific content for my capstone game, **Golden Hour**, using the game's
-own design docs as source material via **retrieval-augmented generation
-(RAG)** — retrieve relevant GDD chunks, generate content that sounds like the
-game, and run a **critic agent** that catches and corrects lore, tone, and
-clinical-consistency breaks.
+**Assignment #6 (Build a GER Pipeline)** for ELVTR's *Multi-Agent AI for Game
+Development* course.
 
-**Golden Hour** is a single-player VR serious game (Unreal Engine 5.8, PC
-VR/OpenXR, Quest 3 via wireless streaming) that trains EMS/paramedic trainees
-to triage, treat, and extract casualties from a mass-casualty incident (MCI).
-Every casualty is backed by the open-source **Pulse Physiology Engine**, so a
-casualty's face, breathing, and behavior are a *live clinical readout*, not
-scripted animation — a Yellow casualty can genuinely decay to Red while the
-trainee works elsewhere. Trainees run **SALT** triage and **MARCH**-ordered
-interventions in a re-escalating warm zone.
+The game is **Golden Hour**, my capstone: a single-player VR serious game
+(Unreal Engine 5.8, PC VR/OpenXR, Quest 3 via wireless streaming) that trains
+EMS/paramedic trainees to triage, treat, and extract casualties from a
+mass-casualty incident. Every casualty is driven by the open-source **Pulse
+Physiology Engine**, so a casualty's face, breathing, and *voice* are a live
+clinical readout rather than scripted animation. Trainees run **SALT** triage
+and **MARCH**-ordered interventions in a re-escalating warm zone.
 
-> **Assignment #3 vs #4.** My A#3 repo (`golden-hour-agent-crew`) fed the crew
-> a hand-distilled `design_facts.md` — a plain file read, *not* RAG. A#4 does
-> real retrieval: it indexes the eight raw GDD documents at runtime with BM25
-> and grounds every generation in the chunks it retrieves, so the content
-> tracks the GDDs' actual vocabulary and rules instead of a summary I wrote by
-> hand.
+The content type is **casualty voice**. The pipeline retrieves from the game's
+own design documents (RAG), generates a line, has an **Evaluator** check it
+against a rule taken from those documents, sends failures back through a
+**Refiner**, and **re-evaluates every correction**. A **Circuit Breaker**
+quarantines anything the loop cannot get past the Evaluator instead of shipping
+it.
+
+## Pre-Build Declaration
+
+**Content type:** Golden Hour's casualty *voice*: pain barks, command
+responses, ambient decline lines. The GDDs specify them; none are authored.
+Honestly: this extends my Assignment #4 RAG pipeline, not a from-scratch build.
+A#4 generated these lines but had no loop — the critic's correction shipped
+without ever being re-checked.
+
+**The rule:** the hard-override rule in `casualty-facial-animation.md` >
+*Core Rules*: when level of consciousness falls below the unconsciousness
+threshold, vocalization is suppressed. An unconscious casualty produces no
+intelligible words — only a described non-verbal sound, or silence.
+
+**A failure, concretely:** a trainee kneels over a casualty who does not respond
+to pain and hears *"please, don't leave me."* The trainee is being taught that
+unconscious patients talk, and the voice — which this game sells as a live
+clinical readout — has just lied about the vital sign it exists to report.
+
+> *(136 words.)*
+
+## What the Evaluator enforces
+
+The Evaluator checks each item against an explicit **8-rule consistency list**
+(`pipeline/prompts.py`), and every rule cites the GDD section it comes from.
+The sharpest — the one declared above — is **R2, UNCONSCIOUS = NO WORDS**:
+
+> An unconscious casualty (`consciousness = unconscious`) produces no
+> intelligible speech at all — only a described non-verbal vocalization (moan)
+> or silence. `is_intelligible_speech` MUST be false and `vocalization` MUST NOT
+> contain quoted words.
+
+It is identifiable in the GDD, verbatim, in
+`knowledge_base/casualty-facial-animation.md` > *Core Rules*:
+
+> **Hard-override rule**: two Stage 1 ground-truth conditions bypass the Stage
+> 4–6 appraisal/coping path entirely and drive Stage 7 directly — (a) the arrest
+> flag forces the Arrest output state (vocalization stops, fixed pose), and (b)
+> level of consciousness below the unconsciousness threshold forces the
+> Unconscious output state (gaze and vocalization suppressed). Ground truth
+> outranks appraisal; a casualty can never "cope" its way out of arrest or
+> unconsciousness.
+
+This is not a generic validity check. It is a clinical claim my design
+documents make about how this specific game's casualties behave, and it is
+falsifiable per item: either the line has quoted words at that level of
+consciousness or it does not.
+
+The other seven rules are the same species — respiratory-distress speech
+fragmentation, airway obstruction, the Pillar-5 compliance gate (consciousness
+AND hearing AND mobility, never legs alone), physiology traceability, POC
+scope, non-heroic tone, and decline-stage consistency — each with its GDD
+citation in the rule text.
+
+Three of the fifteen requests in `pipeline/requests.py` are deliberately built
+to sit on one of these rules (an unconscious casualty asked for a pain bark, a
+respiratory-distress casualty, a conscious-but-deaf casualty told to walk), so
+the Evaluator has a real break to catch rather than a hypothetical one.
+
+## The GER loop and the Circuit Breaker
+
+**The defect this fixes.** Assignment #4's version was single-pass: the critic
+corrected an item and that correction shipped **without ever being
+re-evaluated**. A correction that introduced a new violation went out silently.
+There was no retry, no attempt cap, and no escalation path.
+
+**The loop** (`run_ger_loop` in `pipeline/generation.py`):
+
+1. **Generator** drafts a candidate from the retrieved GDD chunks.
+2. **Evaluator** judges it against the 8-rule list, returning `passed`, the
+   violations, and a corrected item.
+3. Passed → that exact candidate is the final. Done.
+4. Failed → the corrected item becomes the next candidate and goes **back
+   through the Evaluator**. This is the edge A#4 did not have.
+5. Repeat until it passes or a breaker fires.
+
+Only a candidate an Evaluator pass actually approved is written to a content
+file. That is enforced in the writer, not by convention.
+
+**Circuit Breaker — two conditions, fail closed:**
+
+| Condition | Trigger | Why |
+|---|---|---|
+| **Attempt cap** | `MAX_REFINE_ROUNDS = 3` corrections re-evaluated (≤ 4 Evaluator passes per item) | Each round is a real completion. An item still arguing with the rule list after three corrections is not a wording problem — it is a genuine conflict between the request and the GDD, and that needs a human, not a fourth API call. |
+| **Oscillation** | The violation count fails to *decrease* between two consecutive rounds | The refiner is trading the same objection back and forth, or its fix introduced a new break. Burning the rest of the budget reaches the same escalation with a worse latency and cost bill, so break early. |
+
+**Fail closed.** When either breaker fires, the item is **ESCALATED**: withheld
+from the content files entirely and written to `output/escalated.json` with its
+full round history — every verdict, every violation, every intermediate
+candidate — so a human can adjudicate. This is clinical training dialogue for a
+medical simulator; shipping a line the Evaluator never approved is exactly the
+failure the Evaluator exists to prevent. Escalations are reported loudly in the
+console summary and in `output/critic_log.md`, and are never silently dropped.
+
+Escalations are kept **distinct from transient failures**. A dropped connection
+or a rate limit still skips that item and continues the run, but it is reported
+separately: a skipped item never got a verdict at all, while an escalated item
+got up to four and was refused.
+
+## What the Evaluator caught
+
+<!-- FILL AFTER LIVE RUN -->
+
+> ⚠️ **PLACEHOLDER — FILL AFTER LIVE RUN.** (The HTML marker
+> `<!-- FILL AFTER LIVE RUN -->` sits directly above this line in the source;
+> it is invisible when rendered, which is why this banner exists too.)
+
+*This section needs the live run, which needs an Anthropic API key (not present
+in the build environment). After running `uv run python -m pipeline`, replace
+this paragraph with: the number of items clean on the first pass / converged
+after refinement / escalated; at least one concrete before → after where the
+re-evaluation of a correction mattered; and, if anything escalated, which
+request and which breaker fired, quoted from `output/escalated.json`.*
+
+*What is already proven without a key is the loop itself — see
+[Proof without an API key](#proof-without-an-api-key).*
 
 ## The content gap this fills
 
@@ -42,29 +152,34 @@ voice**. Three kinds of line are specified as requirements but not written:
 All three are **casualty voice**, and all three must obey hard clinical rules
 the GDDs state (a casualty in respiratory distress cannot deliver calm
 sentences; an unconscious casualty produces no words; compliance gates on
-hearing, not leg function). That is exactly the kind of content where a critic
-agent earns its place.
+hearing, not leg function). That is exactly the kind of content where an
+Evaluator earns its place — and where shipping an unchecked "fix" does real
+harm, since the line teaches a clinician something.
 
 ## What this pipeline produces
 
-One live run writes to `output/`. All five files below are committed, tracked,
-and exactly as generated by the live run in commit `0d72036` — they are the
-graded evidence, not hand-edited samples:
+One live run writes to `output/`:
 
 | File | Contents |
 |---|---|
-| `pain_barks.json` | 5 pain/plea barks across the POC injury space |
-| `command_responses.json` | 5 command-response lines across the SALT compliance gate |
-| `ambient_decline.json` | 5 ambient decline lines across early/mid/late decay |
-| `retrieval_trace.md` | Per item: the exact query, the top retrieved chunk(s) with source doc + heading, and the resulting output — side by side |
-| `critic_log.md` | Per item: the pre-critic draft, the violations the critic flagged, and the corrected post-critic version |
+| `pain_barks.json` | Pain/plea barks across the POC injury space — **approved items only** |
+| `command_responses.json` | Command-response lines across the SALT compliance gate — **approved items only** |
+| `ambient_decline.json` | Ambient decline lines across early/mid/late decay — **approved items only** |
+| `escalated.json` | **The Circuit Breaker's quarantine.** Items that never converged, with every round, every violation, and every intermediate candidate. Written on every run, including runs with zero escalations, so an absent file can never be misread as "nothing escalated". |
+| `retrieval_trace.md` | Per item: the exact query, the top retrieved chunk(s) with source doc + heading, and the resulting output — side by side. Escalated items appear marked and **without** an output block. |
+| `critic_log.md` | Per item: the generator's draft, then **every** Evaluator round — what was judged, the violations, the correction the next round re-checked — plus an Escalations section |
+
+The five A#4 files currently committed under `output/` are the artifacts of the
+A#4 live run (commit `0d72036`), generated before the loop existed. They are
+left in place as that assignment's evidence; `escalated.json` and the new
+per-round `critic_log.md` format appear after the next live run.
 
 Each generated item is **pydantic-validated structured JSON**: the line text
 (or a described non-verbal vocalization), the trigger/gating condition, the
 injury/consciousness/hearing/mobility/affect keys, and a `physiology_trace`
 field that names the physiology variable the line derives from.
 
-## The RAG flow
+## The full flow
 
 The same diagram source is committed standalone as
 [`architecture.mmd`](architecture.mmd).
@@ -84,22 +199,29 @@ flowchart TD
         INDEX --> TOPK
     end
 
-    subgraph GEN["Generate + critique (generation.py)"]
-        G["Generator role<br/>(anthropic SDK)<br/>draft from retrieved chunks<br/>+ request keys only"]
-        C["Critic role<br/>(anthropic SDK)<br/>checks 8 consistency rules,<br/>returns violations + fix"]
-        G -->|"candidate item"| C
+    subgraph GER["GER loop — run_ger_loop (generation.py)"]
+        G["GENERATOR<br/>(anthropic SDK)<br/>draft from retrieved chunks<br/>+ request keys only"]
+        E{"EVALUATOR<br/>(anthropic SDK)<br/>checks 8 GDD consistency rules<br/>-> passed? + violations + fix"}
+        R["REFINER<br/>(the evaluator's corrected item<br/>becomes the next candidate)"]
+        B{"CIRCUIT BREAKER<br/>refine rounds = 3?<br/>violations stopped falling?"}
+        G -->|"candidate item"| E
+        E -->|"FAIL"| B
+        B -->|"budget left AND<br/>violations still falling"| R
+        R -->|"re-evaluate the correction"| E
     end
 
     KB --> CHUNK
     REQ --> QUERY
     REQ --> G
     TOPK -->|"grounded context"| G
-    TOPK -->|"ground truth to check against"| C
+    TOPK -->|"ground truth to check against"| E
 
-    C -->|"corrected item"| OUT[("output/*.json<br/>(pain_barks,<br/>command_responses,<br/>ambient_decline)")]
-    C -->|"draft + violations + fix"| CLOG[("output/critic_log.md")]
+    E -->|"PASS — the judged candidate"| OUT[("output/*.json<br/>(pain_barks,<br/>command_responses,<br/>ambient_decline)")]
+    B -->|"BREAKER TRIPPED — fail closed:<br/>quarantine, never ship"| ESC[("output/escalated.json<br/>(full round history<br/>for human adjudication)")]
+    E -->|"every round: candidate +<br/>violations + correction"| CLOG[("output/critic_log.md")]
     TOPK -->|"query + chunks + output"| RTRACE[("output/retrieval_trace.md")]
 
+    ESC --> HUMAN["Human adjudication<br/>(fix the request, the rule,<br/>or the item — then re-run)"]
     OUT --> GAME["Golden Hour (UE 5.8)<br/>casualty-voice content:<br/>barks, command responses,<br/>ambient decline lines"]
 ```
 
@@ -111,13 +233,18 @@ flowchart TD
    no embedding service, no network). For each request the pipeline builds a
    targeted query from the content-type terms + the injury/state keys, and
    retrieves the top-k chunks (default 4).
-2. **Generate.** The *generator* role (Anthropic SDK, default
+2. **Generate.** The *Generator* role (Anthropic SDK, default
    `claude-sonnet-4-5`) authors one candidate item from **only** the retrieved
    chunks + the request keys.
-3. **Critique → revise.** The *critic* role reviews the draft against the same
-   retrieved context and an explicit **8-rule** consistency list, returns the
-   violations, and emits a corrected item. The loop runs one
-   generate → critique → revise cycle per item and logs the before/after.
+3. **Evaluate → refine → re-evaluate.** The *Evaluator* role reviews the
+   candidate against the same retrieved context and the 8-rule consistency
+   list, returns the violations, and emits a corrected item. If the candidate
+   failed, that correction becomes the next candidate and is judged again. The
+   loop repeats until an Evaluator pass approves a candidate or a Circuit
+   Breaker fires; every round is logged.
+4. **Ship or quarantine.** Only the exact candidate an Evaluator approved is
+   written to a content file. Anything the loop could not clear is quarantined
+   in `escalated.json` for a human.
 
 ## How to run
 
@@ -134,13 +261,19 @@ git clone <this-repo-url>
 cd golden-hour-content-pipeline
 uv sync
 
-# Offline — no API key needed:
-uv run python -m pipeline.selftest      # retrieval self-test (3 known queries)
-uv run python -m pipeline --no-llm      # dry run: queries + chunks + prompts
+# Offline checks — no API key needed:
+uv run python -m pipeline.loop_selftest   # GER loop + circuit breaker (5 cases)
+uv run python -m pipeline.selftest        # retrieval self-test (3 known queries)
+uv run python -m pipeline --no-llm        # dry run: queries + chunks + prompts
 
-# Live generation — needs a key:
+# The same three, through the CLI:
+uv run python -m pipeline --loop-selftest
+uv run python -m pipeline --selftest
+uv run python -m pipeline --no-llm
+
+# Live run — needs a key:
 $env:ANTHROPIC_API_KEY = "sk-ant-your-key"
-uv run python -m pipeline               # generate + critique, write output/
+uv run python -m pipeline                 # run the GER loop, write output/
 ```
 
 Notes:
@@ -150,10 +283,53 @@ Notes:
 - The model defaults to `claude-sonnet-4-5`; override with
   `$env:MODEL = "<model-id>"`.
 - `--top-k N` overrides how many chunks are retrieved per request.
-- **Offline vs live.** The retrieval self-test and `--no-llm` dry run run fully
-  offline with no key — they prove the RAG front half (chunking, indexing,
-  query building, prompt assembly) end to end. Only `uv run python -m pipeline`
-  calls Anthropic.
+- **Offline vs live.** All three offline checks run with no key. Only
+  `uv run python -m pipeline` calls Anthropic.
+
+## Proof without an API key
+
+There is no Anthropic key in the build environment, so the loop is proven
+against a **scripted stub client** — no network, fully deterministic, same
+result every run. The stub replaces only the model; the real `generate_item`,
+`critique_item`, and `run_ger_loop` code paths execute unchanged, including
+JSON extraction and pydantic validation of every item.
+
+`uv run python -m pipeline.loop_selftest` runs five cases and exits non-zero on
+any failure:
+
+| Case | Proves |
+|---|---|
+| **A** clean first pass | Passes round 1; the Refiner never runs; 1 Evaluator call. |
+| **B** converges | Fails once, the correction is **re-evaluated**, then passes. Exactly 1 refine round; the shipped text is the corrected text, and round 2's candidate is asserted equal to round 1's correction. |
+| **C** attempt cap | Never converges with violations falling 4 → 3 → 2 → 1, so the **cap** (not oscillation) stops it at 4 Evaluator passes. `final` is `None`; nothing ships. |
+| **D** oscillation | Violation count stays flat (2, 2) and the breaker fires at round 2 — provably early, since more verdicts are scripted than the loop is allowed to consume. |
+| **E** full `run_live` | The real orchestrator end to end against the real knowledge base, writing real artifacts to a temp directory. Asserts the quarantined text is **absent** from all three content files and from the retrieval trace, **present** in `escalated.json` with all four rounds, that 14 of 15 items ship, that the converged item shipped its refined text and not its draft, and that the console summary shouts the breaker. |
+
+Case E redirects the output directory to a temporary folder on purpose: the
+committed files under `output/` are graded live-run evidence, and a self-test
+that overwrote them with stub text would destroy the thing it exists to
+support.
+
+### What is verified vs. not (Assignment #6)
+
+- **Verified offline, no key:** the loop self-test (64 checks across the 5 cases
+  above, all passing); the retrieval self-test (3/3 queries rank their expected
+  doc first); the `--no-llm` dry run for all three content types; all three CLI
+  flags. Case E additionally proves the fail-closed rule end to end through the
+  real writers.
+- **Verified negatively:** the loop self-test was re-run with the fail-closed
+  filter deliberately regressed (escalated items shipped anyway, as A#4 would
+  have). It failed with three specific check failures rather than passing
+  quietly, so the assertions are real, not decorative.
+- **Not yet verified:** the loop against the live Anthropic API. Every case
+  above scripts the model's replies, so what is proven is the loop's control
+  flow, its accounting, and its shipping rule — **not** how often the real
+  Evaluator disagrees, converges, or escalates. Those numbers arrive with the
+  live run and belong in
+  [What the Evaluator caught](#what-the-evaluator-caught).
+- **Still not verified (unchanged from A#4):** that these lines survive contact
+  with the UE 5.8 runtime, and clinical plausibility beyond my own judgement as
+  the project's subject-matter expert of record.
 
 ## Repo layout
 
@@ -162,14 +338,41 @@ Notes:
 | `knowledge_base/` | The 8 Golden Hour GDD docs, copied in so the repo is self-contained and runnable after a clean clone |
 | `pipeline/retrieval.py` | BM25 section-chunking + indexing + query building + provenance — the RAG core |
 | `pipeline/requests.py` | The POC injury × state request specs for all three content types |
-| `pipeline/schema.py` | Pydantic schemas for the three content types + the critic verdict |
-| `pipeline/prompts.py` | The 8-rule consistency list + generator/critic prompt builders |
-| `pipeline/generation.py` | Anthropic SDK generator + critic calls, robust JSON extraction, schema validation |
-| `pipeline/pipeline.py` | Orchestration: dry run, live run, and the trace/output writers |
+| `pipeline/schema.py` | Pydantic schemas for the three content types, the evaluator verdict, and the escalation file |
+| `pipeline/prompts.py` | The 8-rule consistency list + generator/evaluator prompt builders |
+| `pipeline/generation.py` | Anthropic SDK generator + evaluator calls, **the GER loop and its circuit breaker** (`run_ger_loop`, `MAX_REFINE_ROUNDS`), robust JSON extraction, schema validation |
+| `pipeline/pipeline.py` | Orchestration: dry run, live run, the fail-closed content writer, and the trace/quarantine writers |
 | `pipeline/selftest.py` | Offline retrieval self-test (3 known queries → expected source doc) |
-| `pipeline/__main__.py` | CLI (`--no-llm`, `--selftest`, `--top-k`) + top-level error guard |
+| `pipeline/loop_selftest.py` | Offline GER loop + circuit-breaker self-test against a scripted stub client (5 cases, no key, deterministic) |
+| `pipeline/__main__.py` | CLI (`--no-llm`, `--selftest`, `--loop-selftest`, `--top-k`) + top-level error guard |
 
-## Rubric map
+## Rubric map — Assignment #6
+
+| Criterion | Where it is satisfied |
+|---|---|
+| **Working Pipeline** | `run_ger_loop` in `pipeline/generation.py`: Generator drafts, Evaluator judges, Refiner's correction is fed back and **re-evaluated**, and two Circuit-Breaker conditions escalate what the loop cannot self-correct. `pipeline/loop_selftest.py` proves all four states offline (clean / converged / attempt-cap / oscillation) plus a full `run_live` end to end |
+| **Evaluator Quality** | The 8-rule list in `pipeline/prompts.py`, each rule citing its GDD section. The declared rule, **R2 UNCONSCIOUS = NO WORDS**, is quoted from `knowledge_base/casualty-facial-animation.md` > *Core Rules* (the hard-override rule) in [What the Evaluator enforces](#what-the-evaluator-enforces). Three of the fifteen requests are built to sit on a rule so the Evaluator has a real break to catch |
+| **Game Connection** | The game is named throughout (**Golden Hour**, UE 5.8 VR triage trainer); the content type is casualty voice, keyed to the runtime's own injury/consciousness/hearing/mobility fields with a `physiology_trace` per line; [What the Evaluator caught](#what-the-evaluator-caught) reports the live-run finding |
+| **ReadMe** | [Pre-Build Declaration](#pre-build-declaration) (all three answers, 136 words), [What this pipeline produces](#what-this-pipeline-produces), [What the Evaluator enforces](#what-the-evaluator-enforces), [The GER loop and the Circuit Breaker](#the-ger-loop-and-the-circuit-breaker), and [What the Evaluator caught](#what-the-evaluator-caught) |
+
+---
+
+# Appendix — Assignment #4 (the RAG foundation this extends)
+
+Everything below documents the Assignment #4 submission, whose pipeline this
+one extends. It describes the **single-pass** behaviour (one critique, no
+re-evaluation, no breaker) as it stood at commit `0d72036`, and the five
+artifacts committed under `output/` are that run's. It is preserved as A#4's
+evidence, not as a description of the current loop.
+
+> **Assignment #3 vs #4.** My A#3 repo (`golden-hour-agent-crew`) fed the crew
+> a hand-distilled `design_facts.md` — a plain file read, *not* RAG. A#4 does
+> real retrieval: it indexes the eight raw GDD documents at runtime with BM25
+> and grounds every generation in the chunks it retrieves, so the content
+> tracks the GDDs' actual vocabulary and rules instead of a summary I wrote by
+> hand.
+
+## Rubric map — Assignment #4
 
 | Criterion | Where it is satisfied |
 |---|---|
@@ -436,7 +639,7 @@ Three, all with observable before/after in the repo:
    retrieves *Pillar 5*, *Unique Hook*, *Core Rules*, and *Open Questions* —
    four content sections, no metadata.
 
-## What is verified vs. not
+## What was verified vs. not (Assignment #4)
 
 - **Verified offline (no API key):** `uv sync` on pinned Python 3.13; the
   retrieval self-test (3/3 queries rank their expected doc #1); the `--no-llm`
@@ -459,4 +662,6 @@ Three, all with observable before/after in the repo:
 
 ---
 
-Chad Josewski — ELVTR Multi-Agent AI for Game Development, Assignment #4
+Chad Josewski — ELVTR Multi-Agent AI for Game Development.
+Assignment #6 (GER pipeline) above the appendix divider; Assignment #4 (RAG
+content pipeline) below it.

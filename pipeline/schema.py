@@ -153,3 +153,65 @@ class ContentFile(BaseModel):
     game: str = "Golden Hour"
     content_type: str
     items: list[dict]
+
+
+# ---------------------------------------------------------------------------
+# Escalation artifact — the circuit breaker's output.
+#
+# These items are the ones the GER loop could NOT get past the evaluator inside
+# its refine budget. They are written here INSTEAD OF into the content files,
+# never in addition to them: this is clinical training dialogue, and a line the
+# evaluator never approved is exactly what the evaluator exists to keep out of
+# the game. The full round history travels with each item so a human can
+# adjudicate the disagreement without re-running (and re-paying for) the loop.
+# ---------------------------------------------------------------------------
+class EscalationRound(BaseModel):
+    """One evaluator pass inside an escalated item's history."""
+
+    round: int = Field(description="1-based; round 1 evaluated the generator's draft")
+    passed: bool
+    violation_count: int
+    violations: list[str]
+    item_evaluated: str = Field(
+        description="Provenance of the candidate this round judged: 'generator "
+        "draft' for round 1, otherwise the refiner correction from the round before"
+    )
+    candidate: dict = Field(description="The exact candidate this round judged")
+    correction_proposed: dict = Field(
+        description="The evaluator's corrected item from this round — the "
+        "candidate the NEXT round would have judged"
+    )
+
+
+class EscalatedItem(BaseModel):
+    """One quarantined item: what was asked for, and why it never converged."""
+
+    content_type: str
+    request_label: str
+    request_keys: dict
+    breaker: str = Field(
+        description="Which circuit-breaker condition fired: 'attempt-cap' "
+        "(budget exhausted) or 'oscillation' (violation count stopped falling)"
+    )
+    breaker_detail: str = Field(description="Plain-language reason, for a human reader")
+    evaluations: int = Field(description="How many evaluator passes were spent")
+    refine_rounds_used: int
+    unresolved_violations: list[str] = Field(
+        description="The violations still standing when the breaker fired"
+    )
+    rounds: list[EscalationRound]
+
+
+class EscalationFile(BaseModel):
+    """The on-disk shape of output/escalated.json."""
+
+    schema_version: str = "0.1.0"
+    game: str = "Golden Hour"
+    note: str = (
+        "Circuit-breaker quarantine. These items did NOT converge inside the "
+        "refine budget and are deliberately absent from the content files — "
+        "nothing the evaluator has not approved ships. Adjudicate by hand: fix "
+        "the request, the rule list, or the item, then re-run."
+    )
+    escalated_count: int
+    items: list[EscalatedItem]

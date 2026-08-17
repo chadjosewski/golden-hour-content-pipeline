@@ -12,20 +12,27 @@ flowchart TD
         INDEX --> TOPK
     end
 
-    subgraph GEN["Generate + critique (generation.py)"]
-        G["Generator role<br/>(anthropic SDK)<br/>draft from retrieved chunks<br/>+ request keys only"]
-        C["Critic role<br/>(anthropic SDK)<br/>checks 8 consistency rules,<br/>returns violations + fix"]
-        G -->|"candidate item"| C
+    subgraph GER["GER loop — run_ger_loop (generation.py)"]
+        G["GENERATOR<br/>(anthropic SDK)<br/>draft from retrieved chunks<br/>+ request keys only"]
+        E{"EVALUATOR<br/>(anthropic SDK)<br/>checks 8 GDD consistency rules<br/>-> passed? + violations + fix"}
+        R["REFINER<br/>(the evaluator's corrected item<br/>becomes the next candidate)"]
+        B{"CIRCUIT BREAKER<br/>refine rounds = 3?<br/>violations stopped falling?"}
+        G -->|"candidate item"| E
+        E -->|"FAIL"| B
+        B -->|"budget left AND<br/>violations still falling"| R
+        R -->|"re-evaluate the correction"| E
     end
 
     KB --> CHUNK
     REQ --> QUERY
     REQ --> G
     TOPK -->|"grounded context"| G
-    TOPK -->|"ground truth to check against"| C
+    TOPK -->|"ground truth to check against"| E
 
-    C -->|"corrected item"| OUT[("output/*.json<br/>(pain_barks,<br/>command_responses,<br/>ambient_decline)")]
-    C -->|"draft + violations + fix"| CLOG[("output/critic_log.md")]
+    E -->|"PASS — the judged candidate"| OUT[("output/*.json<br/>(pain_barks,<br/>command_responses,<br/>ambient_decline)")]
+    B -->|"BREAKER TRIPPED — fail closed:<br/>quarantine, never ship"| ESC[("output/escalated.json<br/>(full round history<br/>for human adjudication)")]
+    E -->|"every round: candidate +<br/>violations + correction"| CLOG[("output/critic_log.md")]
     TOPK -->|"query + chunks + output"| RTRACE[("output/retrieval_trace.md")]
 
+    ESC --> HUMAN["Human adjudication<br/>(fix the request, the rule,<br/>or the item — then re-run)"]
     OUT --> GAME["Golden Hour (UE 5.8)<br/>casualty-voice content:<br/>barks, command responses,<br/>ambient decline lines"]

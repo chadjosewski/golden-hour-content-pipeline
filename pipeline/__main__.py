@@ -1,9 +1,10 @@
 """CLI entry point for the Golden Hour content pipeline.
 
-    uv run python -m pipeline              # live run (needs ANTHROPIC_API_KEY)
-    uv run python -m pipeline --no-llm     # offline: retrieval + prompt assembly
-    uv run python -m pipeline --selftest   # offline retrieval self-test
-    uv run python -m pipeline --top-k 6    # override retrieved-chunk count
+    uv run python -m pipeline                   # live run (needs ANTHROPIC_API_KEY)
+    uv run python -m pipeline --no-llm          # offline: retrieval + prompt assembly
+    uv run python -m pipeline --selftest        # offline retrieval self-test
+    uv run python -m pipeline --loop-selftest   # offline GER loop + breaker self-test
+    uv run python -m pipeline --top-k 6         # override retrieved-chunk count
 
 The top-level guard turns a framework traceback into one plain, actionable
 line naming the likely cause — mirroring Assignment #3's error handling.
@@ -36,6 +37,12 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run the offline retrieval self-test and exit (no API key needed).",
     )
+    mode.add_argument(
+        "--loop-selftest",
+        action="store_true",
+        help="Run the offline GER loop + circuit-breaker self-test against a "
+        "scripted stub client and exit (no API key needed).",
+    )
     parser.add_argument(
         "--top-k",
         type=int,
@@ -50,6 +57,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.selftest:
         return 0 if run_selftest() else 1
+
+    if args.loop_selftest:
+        # Imported lazily: this module pulls in the anthropic SDK layer, and
+        # keeping it out of the default import path preserves the promise that
+        # the plain offline paths stay key-free and SDK-free.
+        from .loop_selftest import run_loop_selftest
+
+        return 0 if run_loop_selftest() else 1
 
     if args.no_llm:
         run_dry_run(top_k=args.top_k)

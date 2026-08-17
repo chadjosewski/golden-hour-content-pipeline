@@ -77,8 +77,10 @@ def require_api_key() -> str:
             "ANTHROPIC_API_KEY is not set.\n"
             'PowerShell:  $env:ANTHROPIC_API_KEY = "sk-ant-..."\n'
             "The key is read from the environment only; it is never stored in "
-            "this repo (see .env.example and .gitignore). The offline paths "
-            "(`uv run python -m pipeline.selftest` and "
-            "`uv run python -m pipeline --no-llm`) do not need a key."
+            "this repo (see .env.example and .gitignore). The offline paths do "
+            "not need a key:\n"
+            "  uv run python -m pipeline.loop_selftest   # GER loop + breaker\n"
+            "  uv run python -m pipeline.selftest        # retrieval\n"
+            "  uv run python -m pipeline --no-llm        # queries + prompts"
         )
     return key
