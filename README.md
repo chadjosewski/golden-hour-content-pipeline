@@ -374,7 +374,7 @@ locked dependency set.
 Windows PowerShell:
 
 ```powershell
-git clone https://github.com/cjosewski/golden-hour-content-pipeline.git
+git clone https://github.com/chadjosewski/golden-hour-content-pipeline.git
 cd golden-hour-content-pipeline
 uv sync
 
