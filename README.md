@@ -19,6 +19,13 @@ every correction**. A **Circuit Breaker**
 quarantines anything the loop cannot get past the Evaluator instead of shipping
 it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/content-dark.svg">
+  <img alt="Bar chart of the 15 voice-line requests by content type: pain barks 4 clean and 1 fixed; command responses 3 clean and 2 escalated; ambient decline 2 clean and 3 fixed." src="docs/charts/content-light.svg" width="800">
+</picture>
+
+*From the live run in [`output/critic_log.md`](output/critic_log.md): 9 clean on the first evaluation, 4 converged after refinement, 2 escalated and withheld. One run, so these are observations, not rates.*
+
 ## Pre-Build Declaration
 
 **Content type:** Golden Hour's casualty *voice*: pain barks, command
